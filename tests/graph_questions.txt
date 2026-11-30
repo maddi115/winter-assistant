@@ -1,0 +1,32 @@
+# MuSiQue-style test questions for graph memory (tools/graph_compare.py skips lines starting with #)
+# Edit these to match things you've actually said in chat.
+
+# --- current: the latest true fact should win over older ones
+what camera do you use?
+what games do you play?
+what do you drink in the morning?
+do you like sushi?
+
+# --- history: walk back to what was true before
+what camera did you use before?
+what games did you used to play?
+what was your first job?
+
+# --- chained / related: two things that have to connect
+what do you shoot the coliseum games with?
+what camera do you use for the games?
+what do you play with your friends?
+
+# --- decoys: share a word with real facts, but ask something different
+do you like camera bags?
+do you play the drums?
+do you work at a camera store?
+
+# --- changed mind / conflicts: should show both sides or the newest
+do you still like pineapple pizza?
+are you still into valorant?
+
+# --- unanswerable: should be idk, with the missing link named
+do you skydive?
+what's your favorite opera?
+have you been to antarctica?

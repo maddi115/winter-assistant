@@ -57,6 +57,23 @@ def build_cabinet(config, transport):
         return None
 
 
+def build_graph(config, transport):
+    """Graph memory, shown as Winter's 5th result (graph_memory/graph_block.py)."""
+    try:
+        from graph_memory.graph_block import GraphMemory
+        emb = transport.searcher.embedder if transport is not None else None
+        graph = GraphMemory.from_config(config, emb)
+        if not graph.ready:
+            print(f"ℹ️  No graph at {graph.path} - the 5th result is off.")
+            print("   Build it with: python tools/graph_build.py\n")
+            return None
+        print(f"✅ Graph ready: {graph.size['facts']} facts, {graph.size['things']} things ({graph.path})\n")
+        return graph
+    except Exception as e:
+        print(f"⚠️  Graph disabled: {e}\n")
+        return None
+
+
 def main():
     config = Config.load()
     print(f"🚀 Winter Assistant - {config.agent_label}\n")
@@ -107,7 +124,9 @@ def main():
     ai.style = style
 
     cabinet = build_cabinet(config, transport)
-    adapter = ConversationAdapter(storage, rag, ai, transport=transport, config=config, cabinet=cabinet)
+    graph = build_graph(config, transport)
+    adapter = ConversationAdapter(storage, rag, ai, transport=transport, config=config, cabinet=cabinet,
+                                  graph=graph)
     ui = TerminalUI(adapter, conversation_title or "", label=config.agent_label, debug=config.debug,
                     persona=config.persona_name)
     try:

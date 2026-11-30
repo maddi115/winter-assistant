@@ -15,12 +15,14 @@ from transport import classify
 
 class ConversationAdapter:
 
-    def __init__(self, storage: StorageInterface, rag: RAGInterface, ai, transport=None, config=None, cabinet=None):
+    def __init__(self, storage: StorageInterface, rag: RAGInterface, ai, transport=None, config=None, cabinet=None,
+                 graph=None):
         self.storage = storage
         self.rag = rag
         self.ai = ai
         self.transport = transport
         self.cabinet = cabinet                # 4th result (retrieval/cabinet_system.py)
+        self.graph = graph                    # 5th result (graph_memory/graph_block.py)
         self.config = config
         self.vessels = Vessels()
         self.router = Router(self.vessels)
@@ -101,6 +103,8 @@ class ConversationAdapter:
                     yield res.shown()
                     if self.cabinet is not None and not exclude:
                         yield self.cabinet.block(question)    # display only, not saved
+                    if self.graph is not None and not exclude:
+                        yield self.graph.block(question)      # display only, not saved
                     yield f"\n\n⏱️  {time.time() - start:.2f}s · {res.route}\n"
                     return
                 except Exception as e:

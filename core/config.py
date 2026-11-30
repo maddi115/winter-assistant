@@ -62,6 +62,14 @@ class Config:
     cabinet_path: str = "~/localjev/twitch/facts"
     cabinet_min_stasis: float = 0.25  # learned facts below this stasis score are not shown
     cabinet_match_min: float = 0.45   # how well a question must match a drawer to show it
+    # graph memory (5th result): see graph_memory/ and docs/GRAPH_MEMORY.md
+    graph_path: str = "graph_db/winter.lbdb"
+    graph_match_min: float = 0.6      # meaning match needed when the question's words aren't in the graph
+    graph_min_support: int = 2        # said fewer times than this -> "weak"
+    graph_max_hops: int = 4           # longest path when connecting two things
+    graph_replace_sim: float = 0.40   # how similar a newer fact must be to REPLACE an older one
+    graph_merge_sim: float = 0.92     # near-duplicate facts above this become one fact
+    graph_core_min: float = 0.7       # salience needed to be a ★ core fact
 
     @classmethod
     def load(cls, config_path: str = "config.json"):
