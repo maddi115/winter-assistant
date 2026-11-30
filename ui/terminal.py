@@ -101,8 +101,9 @@ class TerminalUI:
             blue_dither = lambda t: t
         p = self.persona
         rows = [
-            (colors.green("green"), f"{p}'s own words - found by embeddings → vector + gradient search → "
-                                    "probability stasis gate (see the 🔍 line)"),
+            (colors.green("green"), f"{p}'s own words - found by embeddings → "
+                                    + colors.vector_mark(" vector ") + " + " + colors.gradient_mark("gradient search")
+                                    + " → " + colors.stasis_mark(" probability stasis ") + " (see the 🔍 line)"),
             (colors.pink("pink"), "memory vessels (memory.txt / system.txt)"),
             (colors.rainbow("rainbow"), "the AI's own words (when nothing was found, or a ✨ one-line summary)"),
             (dither(" red-orange "), f"cabinet: facts localjev learned from {p}'s chats, scored by stasis"),

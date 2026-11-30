@@ -60,7 +60,7 @@ def main():
     print(colors.dim(f"   {len(store.rows)} of your messages already have vectors\n"))
 
     # 2. vector search
-    print(colors.dim("2. VECTOR SEARCH") + "   closest in meaning (cosine similarity)")
+    print(colors.vector_mark(" 2. VECTOR SEARCH ") + "   closest in meaning (cosine similarity)")
     for rank, (i, s) in enumerate(store.vector_search(qvec, k), 1):
         print(f"   {rank}. {s:.3f}  {cut(store.rows[i]['text'])}")
     print()
@@ -70,7 +70,7 @@ def main():
     if search.gradient is not None:
         rarity = search.gradient._rarity(terms)
         anchor = max(rarity, key=rarity.get) if rarity else None
-        print(colors.dim("3. GRADIENT SEARCH") + f"   words: {', '.join(terms) or '-'}   "
+        print(colors.gradient_mark("3. GRADIENT SEARCH") + f"   words: {', '.join(terms) or '-'}   "
               f"rarest (anchor): {anchor or '-'}")
         if rarity:
             print(colors.dim("   rarity: " + "  ".join(f"{w} {r:.2f}" for w, r in sorted(rarity.items(), key=lambda x: -x[1]))))
@@ -86,15 +86,16 @@ def main():
     print(colors.dim("4. MERGE + RERANK") + "   combo = 0.6 meaning + 0.4 keywords (+ small bonuses)")
     for rank, c in enumerate(cands[:k], 1):
         by = "+".join(sorted(c["found_by"]))
+        by = by.replace("vector", colors.vector_mark("vector")).replace("gradient", colors.gradient_mark("gradient"))
         fp = "I" if c["first_person"] else "-"
-        print(f"   {rank}. combo {c['combo']:.3f}  (meaning {c['sem']:.2f} · keywords {c['kw']:.2f} · {by:<15} · {fp})  "
+        print(f"   {rank}. combo {c['combo']:.3f}  (meaning {c['sem']:.2f} · keywords {c['kw']:.2f} · {by} · {fp})  "
               f"{cut(c['text'], 70)}")
     print(colors.dim("   I = said about yourself (first person)\n"))
 
     # 5. stasis gate - on the same top 5 the transport model uses
     own = [c for c in cands if c["first_person"] and not c["is_question"]]
     top = own[:config.vessels_k]
-    print(colors.dim("5. PROBABILITY STASIS GATE") + f"   on the top {len(top)} things you said about yourself")
+    print(colors.stasis_mark(" 5. PROBABILITY STASIS GATE ") + f"   on the top {len(top)} things you said about yourself")
     if not top:
         print("   nothing to check → idk\n")
         return

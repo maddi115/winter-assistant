@@ -74,12 +74,51 @@ def pipeline(debug: dict, stability_min: float, confidence_min: float, route: st
     fb = debug.get("found_by")
     if not fb and "stability" not in debug:
         return ""
-    parts = ["embeddings"]
+    parts = [dim("embeddings")]
     if fb:
-        parts.append(f"vector {fb['vector']} · gradient {fb['gradient']} · both {fb['both']} (top {fb['top']})")
+        parts.append(vector_mark(f" vector {fb['vector']} ") + dim(" · ") + gradient_mark(f"gradient {fb['gradient']}")
+                     + dim(f" · both {fb['both']} (top {fb['top']})"))
     if "stability" in debug:
         st, cf = debug["stability"], debug["confidence"]
-        parts.append(f"stasis stability {st:.2f} {'✓' if st >= stability_min else '✗'} · "
-                     f"confidence {cf:.2f} {'✓' if cf >= confidence_min else '✗'}")
-    parts.append(route)
-    return "\n   " + dim("🔍 " + " → ".join(parts))
+        parts.append(stasis_mark(f" stasis stability {st:.2f} {'✓' if st >= stability_min else '✗'} · "
+                                 f"confidence {cf:.2f} {'✓' if cf >= confidence_min else '✗'} "))
+    parts.append(dim(route))
+    return "\n   " + dim("🔍 ") + dim(" → ").join(parts)
+
+
+# ---------------------------------------------------------------- the green answer's three retrieval methods
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+NEON_RED = [(150, 0, 20), (210, 0, 40), (255, 20, 60), (255, 60, 90), (255, 110, 130)]       # vector search
+LIGHT_ORANGE = [(255, 170, 90), (255, 185, 110), (255, 200, 130), (255, 215, 155), (255, 230, 180)]  # stasis
+
+
+def _dither(s: str, palette, row: int = 0) -> str:
+    """Background ordered dither (4x4 Bayer), left -> right through the palette."""
+    if not ENABLED or not s:
+        return s
+    n, out = max(1, len(s) - 1), []
+    for i, ch in enumerate(s):
+        t = i / n * (len(palette) - 1)
+        base, frac = int(t), t - int(t)
+        step = frac > (BAYER[row % 4][i % 4] + 0.5) / 16
+        c = palette[min(base + step, len(palette) - 1)]
+        fg = "10;5;15" if 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2] > 110 else "255;245;245"
+        out.append(f"\033[48;2;{c[0]};{c[1]};{c[2]}m\033[38;2;{fg}m{ch}")
+    return "".join(out) + RESET
+
+
+def vector_mark(s: str) -> str:
+    """Vector search (meaning): neon red, dithered."""
+    return _dither(s, NEON_RED)
+
+
+def gradient_mark(s: str) -> str:
+    """Gradient search (rare words): purple gradient."""
+    def at(t):
+        return int(120 + 100 * t), int(40 + 60 * t), 255          # deep violet -> light purple
+    return _gradient(s, at)
+
+
+def stasis_mark(s: str) -> str:
+    """Probability stasis (rerank + gate): light orange, dithered."""
+    return _dither(s, LIGHT_ORANGE)
