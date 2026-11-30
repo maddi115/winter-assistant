@@ -17,25 +17,36 @@ to the others. Nothing is ever hidden, replaced or deleted. No AI anywhere in th
 3. **Facts**: your lines about yourself (not questions, not private, not pastes, not lines that say
    your own name). The same thing said again = one fact, "said 3x on 2 days".
    - **lasting vs moment**: "im eating right now" is a moment; "i always drink black coffee" / "i love hiking" is lasting
-   - **slots** (patterns): "my camera is X", "i switched my camera to X", "i got a new X" (one value at a time);
+   - **slots** (patterns): "my camera is X", "i switched my camera to X", "i got a new X" (one value at a time,
+     ONLY for real slot words: camera, phone, job, car, bike, setup...; "my body is..." never becomes a slot);
      "i play X", "i drink X", "i work at X" (many at once, they just stack)
-   - **typed links** (patterns): `shot_with` ("i shot the game with my a7iv"), `from` ("photos from the game"),
-     `used_for`, `at`
+   - **typed links** (patterns): `shot_with` ("i shot/filmed the game with my a7iv", "took pics of X with Y" -
+     never "took a taxi with..."), `from` ("photos from the game"), `used_for`, `at` ("i was at the coliseum",
+     "i went to the punk bar" - never "i went to take a nap")
+   - **reactions**: "XDDD IM DYING", "EWW WTF" - kept as evidence, never ★ core
 4. **Labels between facts** (never verdicts):
-   - `SAID_LATER`: same one-value slot with a new value, or a change word ("switched", "anymore"...) right next
-     to the same thing between two lasting facts. Both facts stay.
-   - `OPPOSITE_FEELING`: "i love X" vs "i hate X"
+   - `SAID_LATER`: same one-value slot with a new value, or a change word ("switched", "anymore", "stopped",
+     "these days"... but NOT "now"/"new") right next to the same thing between two lasting facts. Both facts stay.
+   - `OPPOSITE_FEELING`: "i love X" vs "i hate X", only when both lines are mostly about the same things
 5. **Save** to `graph_db/winter.lbdb` (one LadybugDB file, rebuildable).
 
 ## Asking it (every question)
 
 1. **Seeds**: the question's words that are Things, viewers it names (viewer1), facts that mean the same.
 2. **Spread**: spreading activation over every link (facts, things, typed links, messages, people, sessions, replies).
-3. **Stack**: your facts that touch the question's words, ranked; facts joined by "said later" stay together,
-   newest first ("used to / before" questions: oldest first). Viewer messages only when the question names a viewer.
-4. **Labels** on each piece: lasting / moment · said 3x on 2 days · camera = a7iv (newest) · said later than [2] ·
+3. **Stack**: your facts that touch the question's words, ranked (habits and repeats up, reactions like
+   "XDDD" down); facts joined by "said later" stay together, newest first ("used to / before" questions:
+   oldest first). Viewer messages only when the question names a viewer. A channel name in the question
+   ("helga", "plax") keeps only facts from that channel's chat.
+4. **Hopscotch** (questions with 2+ real words): jump fact → fact on purpose, every jump with a reason
+   (said later/earlier, typed link, same session, same specific thing, opposite feeling). Each jump must
+   cover new question words (or be a strong link), every jump costs a bit, the best 5 paths are kept each
+   step, at most 3 jumps. The best path is shown first:
+   `hop [1] —same session→ [2] · covers break ✓ coffee ✓ fast ✓`
+5. **Labels** on each piece: lasting / moment · said 3x on 2 days · camera = a7iv (newest) · said later than [2] ·
    opposite feeling to [3] · shot_with: game → a7iv · answering viewer1 [6] · you replied [2] · same session as [1].
-5. **Proof**: every piece has its message (or comes from the cabinet).
+6. **Proof**: every piece has its message (or comes from the cabinet).
+7. **Private**: a question about a private topic (config `private_topics`) returns nothing.
 
 `GraphMemory.evidence(question)` returns the same stack as data, for wiring into something later.
 It is NOT fed into Winter's answer.
@@ -49,7 +60,8 @@ It is NOT fed into Winter's answer.
 | `graph_memory/graph_extract.py` | episodes, sessions, replies, facts, slots, typed links, moments |
 | `graph_memory/graph_links.py` | merge, SAID_LATER, OPPOSITE_FEELING, salience, builds everything |
 | `graph_memory/graph_router.py` | question type (only decides the order) |
-| `graph_memory/graph_walk.py` | seeds, spreading activation, stacking, labels |
+| `graph_memory/graph_walk.py` | seeds, spreading activation, stacking, labels, channel names |
+| `graph_memory/graph_hop.py` | hopscotch: readable fact → fact paths |
 | `graph_memory/graph_verify.py` | proof, slot timelines, replies |
 | `graph_memory/graph_block.py` | the 🕸️ block (GraphMemory) |
 | `tools/graph_build.py` | build / rebuild the graph |
@@ -84,3 +96,4 @@ python tools/graph_build.py
 - Graphiti / Zep: never delete old facts, keep the timeline
 - BMAM (2026): salience protects core identity facts
 - HippoRAG: personalized PageRank for multi-hop
+- beam search over a graph (hopscotch): explicit paths instead of only spreading

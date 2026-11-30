@@ -25,7 +25,8 @@ NODES = {
     "Message": "id INT64, text STRING, author STRING, is_owner BOOLEAN, channel STRING, said_at INT64, PRIMARY KEY(id)",
     "Fact": ("id INT64, text STRING, source STRING, slot STRING, value STRING, slot_kind STRING, "
              "lasting BOOLEAN, polarity INT64, past BOOLEAN, said_at INT64, last_said INT64, "
-             "support INT64, days INT64, stasis DOUBLE, salience DOUBLE, core BOOLEAN, PRIMARY KEY(id)"),
+             "support INT64, days INT64, stasis DOUBLE, salience DOUBLE, core BOOLEAN, habit BOOLEAN, "
+             "reaction BOOLEAN, PRIMARY KEY(id)"),
     "Thing": "id STRING, kind STRING, df INT64, PRIMARY KEY(id)",
 }
 

@@ -20,7 +20,8 @@ HISTORY = re.compile(r"\b(used to|use to|before|previously|back then|originally|
 JOINERS = re.compile(r"\b(and|with|for|at|from|during|while)\b")
 WEAK = {"use", "using", "used", "usual", "usually", "main", "current", "currently", "new", "old", "first",
         "still", "anymore", "before", "previously", "ago", "last", "year", "right", "fan", "play", "playing",
-        "rn", "these", "day", "days", "nowaday", "time", "doe", "does", "whats", "what", "thing", "been"}
+        "rn", "these", "day", "days", "nowaday", "time", "doe", "does", "whats", "what", "thing", "been",
+        "chat", "stream", "say", "talk", "talked", "talking", "mention", "mentioned", "ask", "asked"}
 
 HOPS = ["find things", "spread", "stack", "proof"]
 NEWEST = re.compile(r"\b(new|newest|latest|current|currently|now|these days)\b")

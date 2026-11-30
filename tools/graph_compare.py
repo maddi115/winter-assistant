@@ -74,7 +74,8 @@ def main():
         ev = g.get("evidence", [])
         verdicts["found" if ev else "nothing"] += 1
         table.append((q, adapter.last_route or "-", "yes" if "🗄️" in shown else "-",
-                      f"{len(ev)} pieces" if ev else "nothing", ev[0]["text"] if ev else g.get("reason", "")))
+                      (f"{len(ev)}" + (f"+hop{len(g['path']['steps']) - 1}" if g.get("path") else "")) if ev else "nothing",
+                      ev[0]["text"] if ev else g.get("reason", "")))
         block = f"\n{'─' * 70}\n❓ {q}\n🤖 {shown}"
         print(block)
         plain.append(colors.strip(block))

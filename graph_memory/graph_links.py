@@ -21,9 +21,11 @@ from transport.verdict import polarity_about
 
 MAX_LATER = 2         # one fact is SAID_LATER than at most this many others (closest first)
 NEAR = 4              # change word must be within this many words of the shared thing
-CHANGE = re.compile(r"\b(switched|switching|switch to|now|new|anymore|no longer|these days|nowadays|"
-                    r"upgraded|upgrade|changed|instead|replaced|got rid of|moved to|moved on|ditched|"
-                    r"not anymore|stopped|quit|finally got)\b")
+# "now" / "new" are NOT change words: in chat they mostly mean "at this moment" ("u have us now")
+CHANGE = re.compile(r"\b(switched|switching|switch to|anymore|no longer|these days|nowadays|"
+                    r"upgraded|changed|instead|replaced|got rid of|moved to|moved on|ditched|"
+                    r"not anymore|stopped|quit|used to)\b")
+OPPOSITE_OVERLAP = 0.5    # both lines must be mostly about the same things ("plain yogurt" vs "plain coffee" is not)
 
 
 def _norm(v):
@@ -92,6 +94,7 @@ def merge_duplicates(facts: List[Dict], vecs: Optional[np.ndarray], merge_sim: f
         m = dict(newest, terms=terms[:12], support=sum(f["support"] for f in fs),
                  days=sum(f["days"] for f in fs), msg_ids=sum((f["msg_ids"] for f in fs), []),
                  rels=sum((f["rels"] for f in fs), []), lasting=any(f["lasting"] for f in fs),
+                 habit=any(f.get("habit") for f in fs), reaction=all(f.get("reaction") for f in fs),
                  said_at=min(known) if known else -1, last_said=max(f["last_said"] for f in fs))
         m["lasting"] = m["lasting"] or m["days"] >= 2
         merged.append(m)
@@ -165,8 +168,10 @@ def find_links(facts: List[Dict], vecs: Optional[np.ndarray], things: Dict, late
             if cue:
                 later.append((new, old, f"'{cue}' · same {about}", sim))
                 continue
+        ta, tb = set(fo["terms"]), set(fn["terms"])
+        overlap = len(ta & tb) / max(1, min(len(ta), len(tb)))
         po, pn = polarity_about(fo["text"], shared), polarity_about(fn["text"], shared)
-        if po * pn == -1:
+        if po * pn == -1 and overlap >= OPPOSITE_OVERLAP and len(ta & tb) >= max(1, len(ta | tb) // 2):
             opposite.append((new, old, f"opposite feeling about {about}"))
 
     # keep it readable: each new fact links to at most MAX_LATER older ones (closest first)
@@ -183,11 +188,16 @@ def salience(facts: List[Dict], core_min: float = 0.7):
         s_support = min(1.0, math.log1p(f["support"]) / math.log1p(5))
         s_days = min(1.0, f["days"] / 14)
         s = 0.6 * s_support + 0.4 * s_days
+        if f.get("habit"):
+            s = min(1.0, s + 0.15)                       # "every morning", "always": a habit about you
         s = max(s, f.get("stasis", 0.0))                 # cabinet facts bring their own stasis
         if not f["lasting"]:
             s *= 0.5                                     # a moment: still evidence, less central
+        if f.get("reaction"):
+            s *= 0.3                                     # "XDDD IM DYING": said a lot, says nothing about you
         f["salience"] = round(s, 3)
-        f["core"] = bool(s >= core_min and f["lasting"])
+        f["core"] = bool(s >= core_min and f["lasting"] and not f.get("reaction")
+                         and (f["days"] >= 2 or f["source"] != "chat"))
 
 
 # ---------------------------------------------------------------- everything together
@@ -226,7 +236,8 @@ def build(rows: List[Dict], msg_vec: Dict[int, np.ndarray] = None, cabinet_path:
     for i, f in enumerate(facts):
         node_rows["Fact"].append({k: f[k] for k in ("text", "source", "slot", "value", "slot_kind", "lasting",
                                                     "polarity", "past", "said_at", "last_said", "support", "days",
-                                                    "stasis", "salience", "core")} | {"id": i})
+                                                    "stasis", "salience", "core")}
+                                 | {"id": i, "habit": bool(f.get("habit")), "reaction": bool(f.get("reaction"))})
         rels["HAS_FACT"].append(("me", i, {}))
         fact_msgs.update(f["msg_ids"])
         ts = [t for t in f["terms"] if t in things]

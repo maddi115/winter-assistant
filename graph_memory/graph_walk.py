@@ -19,10 +19,13 @@ from typing import Dict, List
 import numpy as np
 
 from graph_memory import graph_router, graph_verify
+from graph_memory.graph_hop import Hopscotch
 from graph_memory.graph_router import WEAK
 from retrieval.gradient import stem
+from transport import classify
 
 ALPHA = 0.35          # chance each step jumps back to the question (keeps the walk close to it)
+BEAM_STARTS = 5       # hopscotch start squares
 STEPS = 25
 W = {"ABOUT": 1.0, "RELATED": 0.5, "REL": 1.5, "SAID_LATER": 1.0, "OPPOSITE_FEELING": 0.5,
      "SUPPORTED_BY": 1.0, "MENTIONS": 0.6, "SAID_BY": 1.0, "IN_SESSION": 0.3, "REPLIED_TO": 1.2}
@@ -38,14 +41,16 @@ def day(secs) -> str:
 
 class GraphWalker:
     def __init__(self, store, embedder=None, model_name: str = "", match_min: float = 0.6,
-                 min_support: int = 2, max_hops: int = 4, stack: int = 6):
+                 min_support: int = 2, max_hops: int = 4, stack: int = 6, private_topics=None):
         self.store = store
         self.embedder = embedder
         self.match_min = match_min
         self.min_days = min_support
         self.max_hops = max_hops
         self.stack_size = stack
+        self.private_topics = private_topics or []
         self._load(model_name)
+        self.hop = Hopscotch(self)
 
     # ---------- load the graph into arrays ----------
     def _load(self, model_name: str):
@@ -54,7 +59,7 @@ class GraphWalker:
                             "f.value AS value, f.slot_kind AS slot_kind, f.lasting AS lasting, "
                             "f.polarity AS polarity, f.past AS past, f.said_at AS said_at, f.last_said AS last_said, "
                             "f.support AS support, f.days AS days, f.stasis AS stasis, f.salience AS salience, "
-                            "f.core AS core ORDER BY id")
+                            "f.core AS core, f.habit AS habit, f.reaction AS reaction ORDER BY id")
         self.things = s.rows("MATCH (t:Thing) RETURN t.id AS id, t.kind AS kind, t.df AS df")
         self.msgs = s.rows("MATCH (m:Message) RETURN m.id AS id, m.text AS text, m.author AS author, "
                            "m.is_owner AS is_owner, m.channel AS channel, m.said_at AS said_at")
@@ -71,6 +76,7 @@ class GraphWalker:
                    "Session": {x["id"]: i for i, x in enumerate(self.sessions)}}
         self.msg = {m["id"]: m for m in self.msgs}
         self.session_info = {x["id"]: x for x in self.sessions}
+        self.channels = sorted({x["channel"] for x in self.sessions if x["channel"]})
 
         q = {"ABOUT": ("Fact", "Thing"), "RELATED": ("Thing", "Thing"), "REL": ("Thing", "Thing"),
              "SAID_LATER": ("Fact", "Fact"), "OPPOSITE_FEELING": ("Fact", "Fact"),
@@ -135,6 +141,21 @@ class GraphWalker:
     def ready(self) -> bool:
         return bool(self.facts)
 
+    def match_channels(self, words) -> List[str]:
+        """'helga' / "helgas" -> helgascreator, 'plax' -> plaxj_ (4+ letters, or the exact name)."""
+        out = []
+        for w in words:
+            w = w.strip("?.,!").replace("'", "")
+            for cand in {w, w[:-1] if w.endswith("s") else w}:
+                if len(cand) < 4 and cand not in self.channels:
+                    continue
+                for c in self.channels:
+                    flat = c.lower().replace("_", "")
+                    if cand == c.lower() or (len(cand) >= 4 and flat.startswith(cand)):
+                        if c not in out:
+                            out.append(c)
+        return out
+
     def spread(self, seeds: Dict[int, float]) -> np.ndarray:
         """Personalized PageRank from the seed nodes. Returns a score per node."""
         s = np.zeros(self.n)
@@ -155,13 +176,18 @@ class GraphWalker:
     def walk(self, question: str) -> Dict:
         p = graph_router.plan(question)
         out = {"question": question, "plan": p, "hops": [], "verdict": "idk", "reason": "", "evidence": [],
-               "words": []}
+               "words": [], "path": None}
         hop = lambda name, ok, detail: out["hops"].append({"name": name, "ok": ok, "detail": detail})
         T, F, M, P = self.off["Thing"], self.off["Fact"], self.off["Message"], self.off["Person"]
+        if classify.is_private(question, self.private_topics):
+            out["reason"] = "private"
+            hop("find things", False, "private topic")
+            return out
 
         # 1. seeds
         named = [w for w in p["words"] if w in self.at["Person"]]
-        strong = [a for a in p["strong"] if a not in named]
+        chans = self.match_channels(p["words"])
+        strong = [a for a in p["strong"] if a not in named and not any(a in c for c in chans)]
         present = [a for a in p["anchors"] if a in self.at["Thing"] and a not in named]
         strong_present = [a for a in strong if a in self.at["Thing"]]
         missing = [a for a in strong if a not in self.at["Thing"]]
@@ -174,6 +200,10 @@ class GraphWalker:
             seeds[T + self.at["Thing"][t]] = 1.0
         for who in named:
             seeds[P + self.at["Person"][who]] = 1.0
+        S = self.off["Session"]
+        chan_sessions = {x["id"] for x in self.sessions if x["channel"] in chans}
+        for sid in chan_sessions:
+            seeds[S + self.at["Session"][sid]] = 1.0 / max(1, len(chan_sessions))
         vec_hits = []
         if self.vectors is not None:
             sims = self.vectors @ self.embedder.encode_query(question)
@@ -182,14 +212,14 @@ class GraphWalker:
                     vec_hits.append((int(i), float(sims[i])))
                     seeds[F + int(i)] = seeds.get(F + int(i), 0.0) + 0.5 * float(sims[i])
         out["words"] = ([(a, True) for a in strong_present + topics] + [(w, True) for w in named]
-                        + [(a, False) for a in missing])
+                        + [(f"in {c}", True) for c in chans] + [(a, False) for a in missing])
         hop("find things", bool(seeds), ", ".join(f"{a} {'✓' if ok else '✗'}" for a, ok in out["words"]) or "-")
         if not seeds:
             out["reason"] = "nothing in my memory about " + (", ".join(missing or p["anchors"]) or "that")
             return out
         coverage = len(strong_present) / len(strong) if strong else 1.0
         rescue = {self.facts[i]["id"] for i, sim in vec_hits if sim >= self.match_min + 0.15} if coverage < 1 else set()
-        if coverage < 0.5 and not rescue and not named:
+        if coverage < 0.5 and not rescue and not named and not chans:
             out["reason"] = "no link for " + ", ".join(missing)
             return out
 
@@ -203,10 +233,14 @@ class GraphWalker:
         for f in self.facts:
             sc = score[F + self.at["Fact"][f["id"]]]
             touched = self.fact_things.get(f["id"], set()) & want
-            if sc <= 0 or not (touched or f["id"] in rescue):
+            in_chan = chans and any(self.msg_session.get(m) in chan_sessions for m in self.fact_msgs.get(f["id"], []))
+            if sc <= 0 or not (touched or f["id"] in rescue or (in_chan and not strong_present)):
                 continue
+            if chans and not in_chan:
+                continue                                 # "in helga's chat" means only that channel
             cover = len(touched) / max(1, len(want))
-            rank = sc * (0.25 + 0.75 * cover) * (1.0 if f["lasting"] else 0.6) * (0.5 + 0.5 * f["salience"])
+            rank = (sc * (0.25 + 0.75 * cover) * (1.0 if f["lasting"] else 0.6) * (0.5 + 0.5 * f["salience"])
+                    * (1.3 if f.get("habit") else 1.0) * (0.3 if f.get("reaction") else 1.0))
             cands.append(dict(f, kind="fact", rank=rank, touched=sorted(touched)))
         cands.sort(key=lambda c: -c["rank"])
         stack = cands[:self.stack_size]
@@ -220,6 +254,22 @@ class GraphWalker:
                     if self.fact_things.get(other, set()) & want:
                         stack.append(dict(f, kind="fact", rank=0.0, touched=sorted(self.fact_things[other] & want)))
                         shown.add(other)
+
+        # 3a. hopscotch: a readable path that covers more of the question's words
+        path = None
+        if len(want) >= 2 and cands:
+            rarest = min(want, key=lambda t: len(self.hop.thing_facts.get(t, [])) or 1 << 30)
+            starts = [c["id"] for c in cands if rarest in c["touched"]][:BEAM_STARTS] or [cands[0]["id"]]
+            spread_f = {f["id"]: float(score[F + i]) for i, f in enumerate(self.facts)}
+            path = self.hop.run(want, spread_f, starts)
+            if path:
+                for fid, _, _ in path["path"]:
+                    if fid not in shown:
+                        f = self.facts[self.at["Fact"][fid]]
+                        stack.append(dict(f, kind="fact", rank=0.0, touched=sorted(self.fact_things[fid] & want)))
+                        shown.add(fid)
+                hop("hopscotch", not path["missing"], f"{len(path['path']) - 1} jumps · covers "
+                    + ", ".join(path["covered"]) + (" · missing " + ", ".join(path["missing"]) if path["missing"] else ""))
 
         # 3b. viewers' messages, only when the question names a viewer
         if named:
@@ -266,9 +316,19 @@ class GraphWalker:
                 best[root(c["id"])] = max(best[root(c["id"])], c["rank"])
             facts_only.sort(key=lambda c: (-best[root(c["id"])], root(c["id"]), -c["said_at"]))
         stack = facts_only + viewers
+        # path pieces first, in path order, so the hop reads top to bottom
+        if path:
+            order = {fid: i for i, (fid, _, _) in enumerate(path["path"])}
+            on = [c for c in stack if c["kind"] == "fact" and c["id"] in order]
+            on.sort(key=lambda c: order[c["id"]])
+            stack = on + [c for c in stack if not (c["kind"] == "fact" and c["id"] in order)]
         hop("stack", True, f"{len(stack)} pieces")
         out["evidence"] = self._label(stack, p, want)
-        proven = sum(bool(e["proof"]) or e["source"] == "cabinet" for e in out["evidence"])
+        if path:
+            num = {e["id"]: e["n"] for e in out["evidence"] if e["kind"] == "fact"}
+            out["path"] = {"steps": [(num[fid], kind, why) for fid, kind, why in path["path"]],
+                           "covered": path["covered"], "missing": path["missing"]}
+        proven = sum(bool(e["proof"]) or e["source"].startswith("cabinet") for e in out["evidence"])
         hop("proof", proven == len(out["evidence"]), f"{proven}/{len(out['evidence'])} have a source")
         out["verdict"] = "found"
         if missing:

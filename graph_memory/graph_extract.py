@@ -41,7 +41,7 @@ FILLER = {
     "bro", "bruh", "dude", "man", "yeah", "yea", "ok", "okay", "tho", "though", "btw", "idk", "dont", "didnt",
     "cant", "wont", "thats", "its", "ive", "alot", "wtf", "omg", "haha", "hahaha", "xd", "xdd", "xddd", "ngl",
     "tbh", "fr", "lowkey", "deadass", "damn", "hell", "god", "gosh", "holy", "ass", "guy", "guys", "people",
-    "today", "tonight", "tomorrow", "tommorow", "yesterday", "night", "morning", "right", "well", "even", "always",
+    "today", "tonight", "tomorrow", "tommorow", "yesterday", "right", "well", "even", "always", "anyways", "anyway",
     "never", "every", "something", "anything", "everything", "nothing", "someone", "everyone", "feel", "felt",
     "think", "thought", "said", "say", "saying", "look", "looking", "gotten", "getting", "came", "come", "went",
     "doing", "done", "bad", "good", "great", "nice", "cool", "awesome", "best", "worst", "big", "little",
@@ -77,15 +77,18 @@ def fact_key(terms: List[str], pol: int, past: bool) -> str:
 
 # ---------------------------------------------------------------- slots, typed links, moments
 # words that name a slot when they end a "i got a new ..." phrase
-SLOT_NOUNS = {
+SLOT_NOUNS = {   # the ONLY words "my X is ..." / "i got a new X" can make a slot from
     "camera", "cam", "phone", "car", "bike", "bicycle", "job", "pc", "laptop", "computer", "lens", "mic",
     "keyboard", "mouse", "headset", "headphones", "monitor", "tv", "console", "dog", "cat", "apartment",
-    "place", "house", "room", "shoes", "jacket", "watch", "glasses", "setup", "gpu", "drone", "tripod",
-    "game", "channel", "account", "name", "username", "car", "truck", "gym", "school", "class",
+    "setup", "gpu", "drone", "tripod", "channel", "truck", "gym", "shoes", "glasses", "router", "controller",
 }
 ARTICLES = {"a", "an", "the", "my", "some", "this", "that", "these", "those", "me", "myself", "his", "her"}
 CLAUSE_END = re.compile(r"\b(and|but|with|for|because|cuz|cause|bc|lol|lmao|lmfao|when|while|so|tho|though|if|"
-                        r"that|which|since|or|rn|right now|today|tonight|now|again|too|also|btw|ngl|tbh|fr)\b")
+                        r"that|which|since|or|rn|right now|today|tonight|now|again|too|also|btw|ngl|tbh|fr|"
+                        r"i|im|is|are|was|were|to|of|in|on|at|by|from|just|like|not|anyways|anyway|this|"
+                        r"cant|dont|didnt|but|every|everyday|always|usually|daily|all the time)\b")
+BAD_VALUE_START = {"to", "it", "that", "this", "them", "him", "her", "like", "my", "u", "you", "ur", "what",
+                   "how", "who", "when", "why", "where", "all", "some", "any"}
 SINGLE = "single"     # one value at a time (camera, phone, job): a new value is SAID_LATER than the old
 MULTI = "multi"       # many at once (play, drink, watch): values just stack
 SLOT_PATTERNS = [
@@ -98,14 +101,21 @@ SLOT_PATTERNS = [
                 r"(?P<verb>use|main|play|drink|eat|watch|work at|work for|work as|live in|shoot with|stream on|"
                 r"listen to|ride|drive) (?P<value>.+)"), MULTI),
 ]
+MEDIA = r"(?:photos?|pics?|pictures?|videos?|vids?|clips?|footage|shots|a pic|a photo|a video)"
+NOT_PLACE = {"see", "take", "check", "visit", "get", "buy", "eat", "sleep", "bed", "play", "watch", "go", "make",
+             "do", "talk", "work", "protest", "chill", "pick", "grab", "meet", "help", "find", "try", "use"}
 REL_PATTERNS = [
-    ("shot_with", re.compile(r"\b(?:shot|shoot|shooting|filmed|film|filming|recorded|record|recording|took)\b "
+    # "i shot the game with my a7iv" / "took pics of the game with my phone" - never "took a taxi with..."
+    ("shot_with", re.compile(r"\b(?:shot|shoot|shooting|filmed|film|filming|recorded|record|recording)\b "
                              r"(?P<a>[a-z0-9 ]{1,40}?) (?:with|on) (?:my |the |a |an )?(?P<b>[a-z0-9 ]{2,30})")),
-    ("from", re.compile(r"\b(?P<a>photos?|pics?|pictures?|videos?|vids?|clips?|footage|shots)\b (?:from|of|at) "
-                        r"(?:the |my |that |this |last )?(?P<b>[a-z0-9 ]{2,30})")),
+    ("shot_with", re.compile(r"\btook " + MEDIA + r" (?:of )?(?:the |my |a )?(?P<a>[a-z0-9 ]{1,30}?) (?:with|on) "
+                             r"(?:my |the |a |an )?(?P<b>[a-z0-9 ]{2,30})")),
+    ("from", re.compile(r"\b(?P<a>" + MEDIA + r")\b (?:from|of|at) (?:the |my |that |this |last )?(?P<b>[a-z0-9 ]{2,30})")),
     ("used_for", re.compile(r"\bi (?:use|used) (?:my |the |a )?(?P<a>[a-z0-9 ]{2,25}?) for (?:the |my |a )?"
                             r"(?P<b>[a-z0-9 ]{2,30})")),
-    ("at", re.compile(r"\bi (?:was|went|am|im|go|be|work|worked|shot|shoot) (?:at|to) (?:the )?(?P<b>[a-z0-9 ]{2,30})")),
+    # places: "i was at the coliseum", "i went to the punk bar" - never "i went to take a nap"
+    ("at", re.compile(r"\bi (?:was|am|im|work|worked|shot|shoot|went|go|be) at (?:the |a |this |that )?(?P<b>[a-z0-9 ]{2,30})")),
+    ("at", re.compile(r"\bi (?:went|go|going|drove|rode|biked|walked) to (?:the |a |this |that )(?P<b>[a-z0-9 ]{2,30})")),
 ]
 MOMENT = re.compile(r"\b(right now|rn|atm|at the moment|today|tonight|this morning|this afternoon|currently|"
                     r"just now|real quick|at this moment)\b")
@@ -131,12 +141,16 @@ def clean_phrase(phrase: str, max_words: int = 4) -> str:
 
 
 def find_slot(low: str):
-    """-> (slot, value, kind) or None. Pure patterns."""
+    """-> (slot, value, kind) or None. Pure patterns.
+    One-value slots only for SLOT_NOUNS words (camera, phone, job...): "my body is..." never becomes a slot."""
     for pat, kind in SLOT_PATTERNS:
         m = pat.search(low)
         if not m:
             continue
-        value = clean_phrase(m.group("value"))
+        raw = m.group("value").strip()
+        if not raw or raw.split()[0] in BAD_VALUE_START:      # "i use to...", "i use it for..."
+            continue
+        value = clean_phrase(raw)
         slot = (m.groupdict().get("slot") or m.groupdict().get("verb") or "").replace(" ", "_")
         toks = value.split()
         if not slot:                                  # "i got a new camera" / "i got the a7iv camera"
@@ -148,6 +162,8 @@ def find_slot(low: str):
             value = " ".join(toks) or "(new)"
         if not value or not [t for t in value.split() if t not in STOP_WORDS and t not in FILLER] and value != "(new)":
             continue
+        if kind == SINGLE and stem(slot) not in SLOT_NOUNS and slot not in SLOT_NOUNS:
+            continue
         return stem(slot), value, kind
     return None
 
@@ -157,11 +173,26 @@ def find_rels(low: str) -> List[tuple]:
     out = []
     for kind, pat in REL_PATTERNS:
         for m in pat.finditer(low):
+            braw = m.group("b").strip()
+            if not braw or braw.split()[0] in BAD_VALUE_START or (kind == "at" and braw.split()[0] in NOT_PLACE):
+                continue
             a = ["me"] if kind == "at" else fact_terms(clean_phrase(m.group("a")))[:2]
-            b = fact_terms(clean_phrase(m.group("b")))[:2]
-            if a and b:
+            b = fact_terms(clean_phrase(braw))[:2]
+            if a and b and (kind, a, b) not in out:
                 out.append((kind, a, b))
     return out
+
+
+REACTION_ONLY = re.compile(r"^[\W_]*(?:x+d+|l+o+l+|l+m+a+o+|e+w+|w+t+f+|o+m+g+|h+a+h+a+|i+m+ dying|bruh+|"
+                           r"no+|ye+s+|ya+|ok+)[\W\w]{0,12}$", re.I)
+
+
+def is_reaction(text: str) -> bool:
+    """'XDDD IM DYING', 'EWW WTFFF', 'lmaooo' - a reaction, never a core fact."""
+    t = text.strip()
+    letters = [c for c in t if c.isalpha()]
+    shouty = letters and sum(c.isupper() for c in letters) / len(letters) > 0.8 and len(t.split()) <= 5
+    return bool(REACTION_ONLY.match(t)) or bool(shouty) or len(fact_terms(t)) < 2
 
 
 def is_moment(low: str) -> bool:
@@ -201,10 +232,12 @@ def extract_messages(rows: List[Dict], private_topics=None, own_names=None) -> D
         slot = find_slot(low)
         key = fact_key(terms, pol, past) + (f"|{slot[0]}={slot[1]}" if slot else "")
         g = groups.setdefault(key, {"terms": terms, "polarity": pol, "past": past, "slot": slot, "msgs": [],
-                                    "rels": [], "moment": True})
+                                    "rels": [], "moment": True, "habit": False, "reaction": True})
         g["msgs"].append(msg)
         g["rels"] += find_rels(low)
         g["moment"] = g["moment"] and is_moment(low)        # one lasting way of saying it is enough
+        g["habit"] = g["habit"] or bool(HABIT.search(low))
+        g["reaction"] = g["reaction"] and is_reaction(text)
 
     facts = []
     for g in groups.values():
@@ -216,7 +249,8 @@ def extract_messages(rows: List[Dict], private_topics=None, own_names=None) -> D
             "text": msgs[-1]["text"], "source": "chat", "terms": g["terms"], "polarity": g["polarity"],
             "past": g["past"], "said_at": min(known) if known else -1, "last_said": max(known) if known else -1,
             "slot": slot[0] if slot else "", "value": slot[1] if slot else "", "slot_kind": slot[2] if slot else "",
-            "lasting": (not g["moment"]) or days >= 2, "rels": g["rels"],
+            "lasting": (not g["moment"]) or days >= 2, "rels": g["rels"], "habit": g["habit"],
+            "reaction": g["reaction"],
             "support": len(msgs), "days": days, "stasis": 0.0, "msg_ids": [m["id"] for m in msgs],
         })
     return {"messages": messages, "facts": facts}
@@ -335,6 +369,7 @@ def extract_cabinet(path: str, private_topics=None) -> List[Dict]:
                 "past": old, "said_at": -1, "last_said": -1,
                 "slot": slot[0] if slot else "", "value": slot[1] if slot else "",
                 "slot_kind": slot[2] if slot else "", "lasting": True, "rels": find_rels(low),
+                "habit": bool(HABIT.search(low)), "reaction": False,
                 "support": mentions, "days": days, "stasis": st, "msg_ids": [],
             })
     return out

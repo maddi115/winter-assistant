@@ -43,7 +43,7 @@ def day(secs) -> str:
 
 class GraphMemory:
     def __init__(self, path: str, embedder=None, model_name: str = "", match_min: float = 0.6,
-                 min_support: int = 2, max_hops: int = 4, stack: int = 6):
+                 min_support: int = 2, max_hops: int = 4, stack: int = 6, private_topics=None):
         from graph_memory.graph_store import GraphStore
         from graph_memory.graph_walk import GraphWalker
         self.path = os.path.expanduser(path or "")
@@ -51,12 +51,14 @@ class GraphMemory:
         if not self.path or not os.path.exists(self.path):
             return
         self.store = GraphStore(self.path, read_only=True)
-        self.walker = GraphWalker(self.store, embedder, model_name, match_min, min_support, max_hops, stack)
+        self.walker = GraphWalker(self.store, embedder, model_name, match_min, min_support, max_hops, stack,
+                                  private_topics)
 
     @classmethod
     def from_config(cls, config, embedder=None):
         return cls(getattr(config, "graph_path", ""), embedder, getattr(config, "embedding_model", ""),
-                   getattr(config, "graph_match_min", 0.6), stack=getattr(config, "graph_stack", 6))
+                   getattr(config, "graph_match_min", 0.6), stack=getattr(config, "graph_stack", 6),
+                   private_topics=getattr(config, "private_topics", []))
 
     @property
     def ready(self) -> bool:
@@ -104,6 +106,12 @@ def render(r: Dict) -> str:
     if r.get("reason"):
         head += f" · {r['reason']}"
     lines = [f"\n🕸️  {dim(head)}"]
+    path = r.get("path")
+    if path:
+        steps = path["steps"]
+        chain = f"[{steps[0][0]}]" + "".join(f" —{why}→ [{n}]" for n, _, why in steps[1:])
+        cover = " ".join(f"{w} ✓" for w in path["covered"]) + "".join(f" {w} ✗" for w in path["missing"])
+        lines.append(f"   {violet_cyan(' hop ')} {dim(chain + ' · covers ' + cover)}")
     for e in ev:
         when = day(e["said_at"]) if e["said_at"] >= 0 else e["source"]
         where = str(e.get("session") or "").split(":")[0]          # the channel (the date is already shown)

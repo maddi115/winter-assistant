@@ -58,6 +58,17 @@ ROWS = [
     msg(22, "cuz if i do pig out now its mostly home made foods", "09-03"),
     msg(23, "my daddy made chicken wings", "06-01"),
     msg(24, "anyone seen the game", "01-05", author="viewer1"),                 # nowhere near you: dropped
+    # hopscotch: "coffee" and "break my fast" are never in the same line, but the same session joins them
+    msg(25, "i always drink plain black coffee no sugar", "08-23 11:50:00", channel="helgascreator"),
+    msg(26, "i break my fast with greek yogurt every morning", "08-23 11:53:00", channel="helgascreator"),
+    # noise that made junk before
+    msg(27, "took a taxi once with my momma after the party", "08-10"),
+    msg(28, "i went to take a nap lol", "07-26"),
+    msg(29, "my body is totally messed up", "06-05"),
+    msg(30, "XDDD IM DYING", "06-10"), msg(31, "XDDD IM DYING", "06-11"), msg(32, "XDDD IM DYING", "06-12"),
+    msg(33, "i dont like plain yogurt", "07-21"),
+    msg(34, "dont worry viewer3 u have us now", "08-27"),
+    msg(35, "yeah we here viewer3", "08-26"),
 ]
 PRIVATE = ["therapist", "therapy"]
 
@@ -130,8 +141,8 @@ def main():
     print("\nbuild")
     path, stats = make(tmp, cab)
     check("graph file written", os.path.exists(path), os.listdir(tmp))
-    check("SAID_LATER labels found (camera slot, sushi)", stats["said_later"] >= 2, stats)
-    check("OPPOSITE_FEELING found (pineapple pizza)", stats["opposite"] == 1, stats)
+    check("SAID_LATER labels found (camera)", stats["said_later"] >= 1, stats)
+    check("OPPOSITE_FEELING found (pineapple pizza, sushi)", stats["opposite"] == 2, stats)
     check("sessions found", stats["sessions"] >= 1, stats)
     check("viewer near you kept, far one dropped", stats["viewers"] == 2, stats)
     check("reply found (viewer1 asked, you answered)", stats["replies"] >= 1, stats)
@@ -209,6 +220,46 @@ def main():
           asked and asked["labels"])
     check("same session labelled", any("same session" in l for e in r["evidence"] for l in e["labels"]), texts(r))
     check("newest camera in the stack", piece(r, "a7iv") is not None, texts(r))
+
+    print("\nfixes")
+    check("'morning' is a Thing again", "morning" in {t["id"] for t in g.walker.things})
+    check("no typed link from 'took a taxi with my momma'",
+          not any("taxi" in g.walker.facts[g.walker.at["Fact"][r["fact"]]]["text"] for r in g.walker.edges["REL"]))
+    check("no 'at' link from 'went to take a nap'",
+          not any("nap" in g.walker.facts[g.walker.at["Fact"][r["fact"]]]["text"] for r in g.walker.edges["REL"]))
+    body = next(f for f in g.walker.facts if "body" in f["text"])
+    check("'my body is...' is never a slot", body["slot"] == "", body)
+    xd = next(f for f in g.walker.facts if "DYING" in f["text"])
+    check("'XDDD IM DYING' said 3x is a reaction, never core", xd["reaction"] and not xd["core"], xd)
+    opp = [(g.walker.facts[g.walker.at["Fact"][r["a"]]]["text"], g.walker.facts[g.walker.at["Fact"][r["b"]]]["text"])
+           for r in g.walker.edges["OPPOSITE_FEELING"]]
+    check("'plain yogurt' vs 'plain coffee' is not opposite", not any("yogurt" in a + b and "coffee" in a + b for a, b in opp), opp)
+    later = [(g.walker.facts[g.walker.at["Fact"][r["a"]]]["text"]) for r in g.walker.edges["SAID_LATER"]]
+    check("'u have us now' is not a 'said later'", not any("have us now" in t for t in later), later)
+    check("private question -> nothing", not g.answer("what did your therapist say?")["evidence"])
+    r = g.answer("what games do you play?")
+    check("cabinet pieces count as proof", all(h["ok"] for h in r["hops"] if h["name"] == "proof"), r["hops"])
+
+    print("\nhopscotch")
+    r = g.answer("do you drink plain coffee when you break your fast?")
+    path = r.get("path")
+    check("a hop path is found", path is not None, r["hops"])
+    check("the path covers coffee + fast", path and {"coffee", "fast"} <= set(path["covered"]), path)
+    check("the path jumps through the same session", path and any(k == "same session" for _, k, _ in path["steps"]), path)
+    check("path pieces come first in the stack", path and [n for n, _, _ in path["steps"]] == list(range(1, len(path["steps"]) + 1)), path)
+    b = g.block("do you drink plain coffee when you break your fast?")
+    check("block shows the hop line", " hop " in b and "—same session→" in b, b)
+    r = g.answer("what camera do you use?")
+    check("one-word question needs no hop", r.get("path") is None, r.get("path"))
+    r = g.answer("did viewer1 see the photos from the game i shot with my new camera?")
+    check("chain question gets a hop path too", r.get("path") is not None and len(r["path"]["covered"]) >= 3,
+          r.get("path"))
+
+    print("\nchannels (phase 2 with your own data)")
+    r = g.answer("what did you say in helgas chat about coffee?")
+    check("'helgas' finds the helgascreator channel", ("in helgascreator", True) in r["words"], r["words"])
+    check("only that channel's facts", r["evidence"] and all("helgascreator" in (e["session"] or "") for e in r["evidence"]),
+          [(e["text"], e["session"]) for e in r["evidence"]])
 
     print("\nblock")
     b = g.block("what camera do you use?")
