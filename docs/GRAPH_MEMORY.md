@@ -26,7 +26,9 @@ to the others. Nothing is ever hidden, replaced or deleted. No AI anywhere in th
    - **reactions**: "XDDD IM DYING", "EWW WTF" - kept as evidence, never ★ core
 4. **Labels between facts** (never verdicts):
    - `SAID_LATER`: same one-value slot with a new value, or a change word ("switched", "anymore", "stopped",
-     "these days"... but NOT "now"/"new") right next to the same thing between two lasting facts. Both facts stay.
+     "these days", "i stopped / stopped using", "i quit / quit drinking", "i used to"... but NOT "now"/"new",
+     "a cop stopped me", "got used to", "quit the idea") right next to the same thing between two lasting
+     facts. Both facts stay.
    - `OPPOSITE_FEELING`: "i love X" vs "i hate X", only when both lines are mostly about the same things
 5. **Save** to `graph_db/winter.lbdb` (one LadybugDB file, rebuildable).
 
@@ -41,7 +43,9 @@ to the others. Nothing is ever hidden, replaced or deleted. No AI anywhere in th
 4. **Hopscotch** (questions with 2+ real words): jump fact → fact on purpose, every jump with a reason
    (said later/earlier, typed link, same session, same specific thing, opposite feeling). Each jump must
    cover new question words (or be a strong link), every jump costs a bit, the best 5 paths are kept each
-   step, at most 3 jumps. The best path is shown first:
+   step, at most 3 jumps. A "same thing" jump only goes through a question word, or a word said together
+   with one 2+ times ("same coffee" for a drink question, never "same white" from "black and white flashes").
+   Long rambling lines rank lower and never start a path. The best path is shown first:
    `hop [1] —same session→ [2] · covers break ✓ coffee ✓ fast ✓`
 5. **Labels** on each piece: lasting / moment · said 3x on 2 days · camera = a7iv (newest) · said later than [2] ·
    opposite feeling to [3] · shot_with: game → a7iv · answering viewer1 [6] · you replied [2] · same session as [1].

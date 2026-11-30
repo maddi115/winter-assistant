@@ -21,10 +21,12 @@ from transport.verdict import polarity_about
 
 MAX_LATER = 2         # one fact is SAID_LATER than at most this many others (closest first)
 NEAR = 4              # change word must be within this many words of the shared thing
-# "now" / "new" are NOT change words: in chat they mostly mean "at this moment" ("u have us now")
+# "now" / "new" are NOT change words: in chat they mostly mean "at this moment" ("u have us now").
+# "stopped" / "quit" / "used to" only in their "it changed" sense: "i stopped using", "i quit drinking",
+# "i used to play" - never "a cop stopped me", "got used to them", "quit the idea".
 CHANGE = re.compile(r"\b(switched|switching|switch to|anymore|no longer|these days|nowadays|"
-                    r"upgraded|changed|instead|replaced|got rid of|moved to|moved on|ditched|"
-                    r"not anymore|stopped|quit|used to)\b")
+                    r"upgraded|changed my|instead of|replaced|got rid of|moved to|moved on|ditched|"
+                    r"not anymore|i stopped|stopped \w+ing|i quit|quit \w+ing|i used to|i use to)\b")
 OPPOSITE_OVERLAP = 0.5    # both lines must be mostly about the same things ("plain yogurt" vs "plain coffee" is not)
 
 

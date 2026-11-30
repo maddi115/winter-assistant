@@ -69,6 +69,11 @@ ROWS = [
     msg(33, "i dont like plain yogurt", "07-21"),
     msg(34, "dont worry viewer3 u have us now", "08-27"),
     msg(35, "yeah we here viewer3", "08-26"),
+    msg(36, "i drink the white monster energy", "07-16"),
+    msg(37, "i felt dizzy in the morning with black and white flashes", "07-18"),
+    msg(38, "a cop stopped me on my bike", "08-18"),
+    msg(39, "i love iced coffee", "06-24", channel="matsheart"),          # same line said in two chats
+    msg(40, "i love iced coffee", "06-25", channel="helgascreator"),
 ]
 PRIVATE = ["therapist", "therapy"]
 
@@ -247,7 +252,8 @@ def main():
     check("the path covers coffee + fast", path and {"coffee", "fast"} <= set(path["covered"]), path)
     check("the path jumps through the same session", path and any(k == "same session" for _, k, _ in path["steps"]), path)
     check("path pieces come first in the stack", path and [n for n, _, _ in path["steps"]] == list(range(1, len(path["steps"]) + 1)), path)
-    b = g.block("do you drink plain coffee when you break your fast?")
+    from core.colors import strip
+    b = strip(g.block("do you drink plain coffee when you break your fast?"))   # your terminal adds colors
     check("block shows the hop line", " hop " in b and "—same session→" in b, b)
     r = g.answer("what camera do you use?")
     check("one-word question needs no hop", r.get("path") is None, r.get("path"))
@@ -255,11 +261,22 @@ def main():
     check("chain question gets a hop path too", r.get("path") is not None and len(r["path"]["covered"]) >= 3,
           r.get("path"))
 
+    hs = g.walker.hop
+    hs.want = {"drink", "morning"}
+    check("hop bridge: 'coffee' (said with drink a lot) is allowed", hs.bridge_ok("coffee"))
+    check("hop bridge: 'white' (black and white flashes) is not", not hs.bridge_ok("white"))
+    later = [g.walker.facts[g.walker.at["Fact"][r["a"]]]["text"] for r in g.walker.edges["SAID_LATER"]]
+    check("'a cop stopped me' is not a change", not any("cop stopped" in t for t in later), later)
+
     print("\nchannels (phase 2 with your own data)")
     r = g.answer("what did you say in helgas chat about coffee?")
     check("'helgas' finds the helgascreator channel", ("in helgascreator", True) in r["words"], r["words"])
     check("only that channel's facts", r["evidence"] and all("helgascreator" in (e["session"] or "") for e in r["evidence"]),
           [(e["text"], e["session"]) for e in r["evidence"]])
+    r = g.answer("what did you say in helgas chat about iced coffee?")
+    iced = piece(r, "iced coffee")
+    check("a line said in two chats shows the helga one", iced and "helgascreator" in (iced["session"] or ""),
+          iced and iced["session"])
 
     print("\nblock")
     b = g.block("what camera do you use?")

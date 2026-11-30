@@ -239,8 +239,10 @@ class GraphWalker:
             if chans and not in_chan:
                 continue                                 # "in helga's chat" means only that channel
             cover = len(touched) / max(1, len(want))
+            words = len(f["text"].split())
             rank = (sc * (0.25 + 0.75 * cover) * (1.0 if f["lasting"] else 0.6) * (0.5 + 0.5 * f["salience"])
-                    * (1.3 if f.get("habit") else 1.0) * (0.3 if f.get("reaction") else 1.0))
+                    * (1.3 if f.get("habit") else 1.0) * (0.3 if f.get("reaction") else 1.0)
+                    * min(1.0, 15 / max(1, words)))      # long rambles touch words by chance
             cands.append(dict(f, kind="fact", rank=rank, touched=sorted(touched)))
         cands.sort(key=lambda c: -c["rank"])
         stack = cands[:self.stack_size]
@@ -260,6 +262,7 @@ class GraphWalker:
         if len(want) >= 2 and cands:
             rarest = min(want, key=lambda t: len(self.hop.thing_facts.get(t, [])) or 1 << 30)
             starts = [c["id"] for c in cands if rarest in c["touched"]][:BEAM_STARTS] or [cands[0]["id"]]
+            starts = [i for i in starts if len(self.facts[self.at["Fact"][i]]["text"].split()) <= 30] or starts
             spread_f = {f["id"]: float(score[F + i]) for i, f in enumerate(self.facts)}
             path = self.hop.run(want, spread_f, starts)
             if path:
@@ -323,7 +326,7 @@ class GraphWalker:
             on.sort(key=lambda c: order[c["id"]])
             stack = on + [c for c in stack if not (c["kind"] == "fact" and c["id"] in order)]
         hop("stack", True, f"{len(stack)} pieces")
-        out["evidence"] = self._label(stack, p, want)
+        out["evidence"] = self._label(stack, p, want, chan_sessions)
         if path:
             num = {e["id"]: e["n"] for e in out["evidence"] if e["kind"] == "fact"}
             out["path"] = {"steps": [(num[fid], kind, why) for fid, kind, why in path["path"]],
@@ -336,7 +339,7 @@ class GraphWalker:
         return out
 
     # ---------- labels: how each piece relates to the others ----------
-    def _label(self, stack: List[Dict], p: Dict, want) -> List[Dict]:
+    def _label(self, stack: List[Dict], p: Dict, want, prefer_sessions=frozenset()) -> List[Dict]:
         num = {}
         for i, c in enumerate(stack, 1):
             num[(c["kind"], c["id"])] = i
@@ -345,7 +348,9 @@ class GraphWalker:
         for i, c in enumerate(stack, 1):
             labels = []
             if c["kind"] == "fact":
-                msgs = sorted(self.fact_msgs.get(c["id"], []), key=lambda m: -self.msg[m]["said_at"])
+                # newest message first; for "in helga's chat" questions, that channel's message first
+                msgs = sorted(self.fact_msgs.get(c["id"], []),
+                              key=lambda m: (self.msg_session.get(m) not in prefer_sessions, -self.msg[m]["said_at"]))
                 proof = msgs[0] if msgs else None
                 labels.append("lasting" if c["lasting"] else "moment")
                 if c["support"] > 1:

@@ -103,7 +103,8 @@ SLOT_PATTERNS = [
 ]
 MEDIA = r"(?:photos?|pics?|pictures?|videos?|vids?|clips?|footage|shots|a pic|a photo|a video)"
 NOT_PLACE = {"see", "take", "check", "visit", "get", "buy", "eat", "sleep", "bed", "play", "watch", "go", "make",
-             "do", "talk", "work", "protest", "chill", "pick", "grab", "meet", "help", "find", "try", "use"}
+             "do", "talk", "work", "protest", "chill", "pick", "grab", "meet", "help", "find", "try", "use",
+             "night", "morning", "noon", "midnight", "first", "least", "all", "once", "home", "it", "that"}
 REL_PATTERNS = [
     # "i shot the game with my a7iv" / "took pics of the game with my phone" - never "took a taxi with..."
     ("shot_with", re.compile(r"\b(?:shot|shoot|shooting|filmed|film|filming|recorded|record|recording)\b "

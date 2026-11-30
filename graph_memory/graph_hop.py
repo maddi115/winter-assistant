@@ -27,6 +27,7 @@ LINK = {"said later": 1.2, "said earlier": 1.2, "typed": 1.5, "same session": 0.
         "opposite feeling": 0.8}
 STRONG = {"said later", "said earlier", "typed"}     # may jump even without new words
 MAX_DF = 30                      # "same thing" jumps only through specific words
+BRIDGE_MIN = 2                   # ...and only words that ARE question words, or were said with one 2+ times
 
 
 class Hopscotch:
@@ -46,6 +47,17 @@ class Hopscotch:
         for fid, sids in self.fact_sessions.items():
             for sid in sids:
                 self.session_facts[sid].append(fid)
+        self.related = defaultdict(dict)
+        for r in walker.edges["RELATED"]:
+            self.related[r["a"]][r["b"]] = r["w"]
+            self.related[r["b"]][r["a"]] = r["w"]
+        self.want = set()
+
+    def bridge_ok(self, t: str) -> bool:
+        """'same coffee' is fine for a drink question; 'same white' (from 'black and white flashes') is not."""
+        if t in self.want:
+            return True
+        return any(self.related.get(t, {}).get(q, 0) >= BRIDGE_MIN for q in self.want)
 
     def neighbors(self, fid: int):
         """(other fact, reason kind, readable reason)"""
@@ -64,7 +76,7 @@ class Hopscotch:
             for other in self.session_facts.get(sid, [])[:60]:
                 yield other, "same session", "same session"
         for t in w.fact_things.get(fid, ()):
-            if len(self.thing_facts.get(t, ())) <= MAX_DF:
+            if len(self.thing_facts.get(t, ())) <= MAX_DF and self.bridge_ok(t):
                 for other in self.thing_facts[t]:
                     yield other, "same thing", f"same {t}"
 
@@ -73,6 +85,7 @@ class Hopscotch:
         (no hop needed) or nothing connects."""
         if not want or not starts:
             return None
+        self.want = set(want)
         w = self.w
         top = max(spread.values()) if spread else 1.0
         top = top or 1.0
