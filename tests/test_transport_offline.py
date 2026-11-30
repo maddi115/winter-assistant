@@ -443,6 +443,18 @@ def main():
     r = tm.answer("do you like plain water?")
     check("'plain water' is about water, not 'plain coffee'", "plain coffee" not in r.text.lower(), r.text)
 
+    # "do you drink coffee in the morning?" + a quote that says coffee but never "drink": plain opener, not "not sure"
+    T = __import__("transport.templates", fromlist=["x"])
+    unclear = T.OPENERS[("UNCLEAR", "casual")] + T.OPENERS[("UNCLEAR", "neutral")]
+    _, _, tm = build(tempfile.mkdtemp(), evidence=[
+        ("in the mornings i started eating 4 eggs with olive oil and 2 cups of coffee", "agentmaddi", "2025-07-17 10:00:00")]
+        + [(f"random chat line number {w} about the stream", "agentmaddi", f"2025-06-30 0{i}:00:00")
+           for i, w in enumerate(["one", "two", "three", "four", "five"])], transport_mode="algo")
+    r = tm.answer("do you drink coffee in the morning?")
+    print("     →", r.text.split("\n")[0])
+    check("'do you drink coffee...' + quote without 'drink' -> not 'not sure'",
+          "coffee" in r.text.lower() and not starts(r.text, unclear), r.text)
+
     from transport.verdict import decide
     v, changed, ordered = decide([
         {"text": "i got fired for smoking weed", "date": "2025-09-03", "ts": "2025-09-03 21:43:00"},

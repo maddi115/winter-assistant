@@ -19,7 +19,8 @@ from transport.checker import check_opener
 from transport.packer import pack
 from transport.picker import build_messages, vote
 from transport.renderer import render
-from transport.verdict import decide, polarity, possesses, action_polarity, mentions_object, HABIT_VERBS
+from transport.verdict import (decide, polarity, possesses, action_polarity, mentions_object, HABIT_VERBS,
+                               FEELING_VERBS)
 from retrieval.gradient import content_terms, stem
 
 
@@ -180,7 +181,13 @@ class TransportModel:
             debug.update(verb=verb, subject=subject)
             # show the messages that actually support the verdict
             chosen = ordered if (changed or verdict != "UNCLEAR") else chosen
-            opener = templates.pick("CHANGED" if changed else verdict, tone)   # verdict is never the AI's call
+            kind = "CHANGED" if changed else verdict
+            # "do you DRINK coffee in the morning?" + a quote about coffee that never says "drink":
+            # that's not "not sure", it's just what I said about it -> a plain opener
+            # (feeling questions like "do you like X?" keep the honest "not sure")
+            if kind == "UNCLEAR" and verb and not any(v in FEELING_VERBS for v in verb) and chosen:
+                kind = "MENTIONED"
+            opener = templates.pick(kind, tone)   # verdict is never the AI's call
         else:
             opener = None
             max_words = c.write_max_words if mode == "write" else c.opener_max_words

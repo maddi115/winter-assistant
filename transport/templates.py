@@ -8,6 +8,8 @@ OPENERS = {
     ("NO", "neutral"): ["No.", "Not really.", "I don't, no."],
     ("UNCLEAR", "casual"): ["Hmm, not sure I'd say that.", "Kinda? Idk.", "Not sure honestly."],
     ("UNCLEAR", "neutral"): ["Not sure I'd say that exactly.", "Hard to say."],
+    ("MENTIONED", "casual"): ["Here's what I've said:", "Okay so,", "Well,"],
+    ("MENTIONED", "neutral"): ["Here's what I've said about it:", "Well,"],
     ("CHANGED", "casual"): ["I've gone back and forth on that.", "Changed my mind on that one."],
     ("CHANGED", "neutral"): ["I've changed my mind on that over time."],
     ("FOUND", "casual"): ["Okay so,", "Honestly,", "Lol okay,", "Ngl,", "For real,"],
