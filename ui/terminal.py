@@ -101,9 +101,11 @@ class TerminalUI:
             blue_dither = lambda t: t
         p = self.persona
         rows = [
-            (colors.green("green"), f"{p}'s own words - found by embeddings → "
-                                    + colors.vector_mark(" vector ") + " + " + colors.gradient_mark("gradient search")
-                                    + " → " + colors.stasis_mark(" probability stasis ") + " (see the 🔍 line)"),
+            (colors.green("green"), f"{p}'s own words. " + colors.vector_mark(" vector ") + " (meaning) + "
+                                    + colors.gradient_mark("gradient") + " (rare words) find them, they're merged, "
+                                    + colors.stasis_mark(" stasis ") + " checks they agree, then the transport model\n"
+                                    + " " * 19 + "carries the best 1-3 into the answer as exact quotes [1] [2] [3]: rules pick a clear winner,"
+                                    + "\n" + " " * 19 + "the AI only picks numbers on close calls, rules pick the opener (yes / no / changed my mind)"),
             (colors.pink("pink"), "memory vessels (memory.txt / system.txt)"),
             (colors.rainbow("rainbow"), "the AI's own words (when nothing was found, or a ✨ one-line summary)"),
             (dither(" red-orange "), f"cabinet: facts localjev learned from {p}'s chats, scored by stasis"),
