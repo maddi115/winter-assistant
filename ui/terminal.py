@@ -108,7 +108,8 @@ class TerminalUI:
             (colors.rainbow("rainbow"), "the AI's own words (when nothing was found, or a ✨ one-line summary)"),
             (dither(" red-orange "), f"cabinet: facts localjev learned from {p}'s chats, scored by stasis"),
             (blue_dither(" blue dither "), f"graph: {p}'s exact lines linked by topic, time and session (no AI)"),
-            ("🔍", "the numbers behind the green answer"),
+            ("🔍", "the numbers behind the green answer, then what " + colors.vector_mark(" vector ") + ", "
+                   + colors.gradient_mark("gradient") + " and " + colors.stasis_mark(" stasis ") + " each found by themselves"),
         ]
         for tag, what in rows:
             pad = " " * max(1, 14 - len(colors.strip(tag)))

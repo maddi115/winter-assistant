@@ -122,3 +122,30 @@ def gradient_mark(s: str) -> str:
 def stasis_mark(s: str) -> str:
     """Probability stasis (rerank + gate): light orange, dithered."""
     return _dither(s, LIGHT_ORANGE)
+
+
+
+def _short(text: str, n: int = 70) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= n else text[:n - 3] + "..."
+
+
+def retrieval_block(debug: dict, stability_min: float, confidence_min: float) -> str:
+    """What each of the green answer's three methods found BY ITSELF (display only, never saved)."""
+    if not any(debug.get(k) for k in ("vector_top", "gradient_top", "stasis_top")):
+        return ""
+    lines = []
+    if debug.get("vector_top"):
+        lines.append("   " + vector_mark(" vector ") + dim("    by meaning"))
+        lines += [f"      {i}. {dim(format(s, '.2f'))}  {_short(t)}" for i, (t, s) in enumerate(debug["vector_top"], 1)]
+    if debug.get("gradient_top"):
+        lines.append("   " + gradient_mark("gradient") + dim("    by rare words"))
+        lines += [f"      {i}. {dim(format(s, '.2f'))}  {_short(t)}" for i, (t, s) in enumerate(debug["gradient_top"], 1)]
+    if debug.get("stasis_top"):
+        st, cf = debug.get("stability", 0), debug.get("confidence", 0)
+        ok = st >= stability_min and cf >= confidence_min
+        lines.append("   " + stasis_mark(" stasis ") + dim(f"    checked the top {len(debug['stasis_top'])} after merging · "
+                                                       f"stability {st:.2f} · confidence {cf:.2f} · "
+                                                       + ("PASS" if ok else "FAIL → idk")))
+        lines += [f"      {i}. {dim(format(s, '.2f'))}  {_short(t)}" for i, (t, s) in enumerate(debug["stasis_top"], 1)]
+    return "\n" + "\n".join(lines)

@@ -263,7 +263,9 @@ def main():
     ids1 = set(ad.shown)
     a2 = "".join(ad.chat("anything else?"))
     print("     1st →", a1.split("\n")[0]); print("     2nd →", a2.split("\n")[0])
-    check("follow-up shows NEW evidence", bool(ad.shown - ids1) and "birria" in a2.lower() and "birria" not in a1.lower(), (a1, a2))
+    # (only the answer itself, not the 🔍 / retrieval lines under it, which list every candidate)
+    ans1, ans2 = a1.split("🔍")[0], a2.split("🔍")[0]
+    check("follow-up shows NEW evidence", bool(ad.shown - ids1) and "birria" in ans2.lower() and "birria" not in ans1.lower(), (a1, a2))
     a2b = "".join(ad.chat("anything else?"))
     a2c = "".join(ad.chat("anything else?"))
     print("     4th →", a2c.split("\n")[0])

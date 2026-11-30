@@ -62,6 +62,11 @@ class TransportModel:
 
         # 2. search
         cands = self.searcher.search(question, exclude)
+        # what each search found by itself (display only - the answer never reads this)
+        debug["vector_top"] = [(x["text"], round(x["sem"], 2)) for x in
+                               sorted([x for x in cands if "vector" in x["found_by"]], key=lambda x: -x["sem"])[:3]]
+        debug["gradient_top"] = [(x["text"], round(x["grad"], 2)) for x in
+                                 sorted([x for x in cands if "gradient" in x["found_by"]], key=lambda x: -x["grad"])[:3]]
         if exclude:   # follow-up: only messages that still share the question's words
             cands = [x for x in cands if x["has_anchor"]]
         # only things I said ABOUT MYSELF can answer a question about me:
@@ -91,6 +96,7 @@ class TransportModel:
                                   has_keyword=any(x["kw"] > 0 for x in top),
                                   stability_min=c.stability_min, confidence_min=c.confidence_min)
         debug.update(stability=round(stab, 3), confidence=round(conf, 3))
+        debug["stasis_top"] = [(x["text"], round(x["combo"], 2)) for x in top]
         # follow-ups already passed the gate on the first ask; leftovers just need the keywords
         if not passed and not exclude:
             return self._idk(tone, "idk_gate", debug, bool(exclude))

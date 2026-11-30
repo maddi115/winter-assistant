@@ -105,6 +105,10 @@ class ConversationAdapter:
                         from core import colors
                         yield colors.pipeline(res.debug, self.config.stability_min, self.config.confidence_min,
                                               res.route)                      # display only, not saved
+                    if getattr(self.config, "show_retrieval", True) and not exclude:
+                        from core import colors
+                        yield colors.retrieval_block(res.debug, self.config.stability_min,
+                                                     self.config.confidence_min)   # display only, not saved
                     if self.cabinet is not None and not exclude:
                         yield self.cabinet.block(question)    # display only, not saved
                     if self.graph is not None and not exclude:
