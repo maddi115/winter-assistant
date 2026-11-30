@@ -98,6 +98,11 @@ class TerminalUI:
               f"{colors.blue('blue')} = AI summary of those words   {colors.rainbow('rainbow')} = AI's own words")
         from retrieval.cabinet_system import dither
         print(f"   {dither(' red-orange ')} = cabinet facts (localjev)")
+        try:
+            from graph_memory.graph_block import blue_dither
+            print(f"   {blue_dither(' blue dither ')} = graph memory (your exact words, no AI)")
+        except Exception:
+            pass
         print("="*60)
         print("\nCommands: history | search <query> | quit\n")
 

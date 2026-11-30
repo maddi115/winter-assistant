@@ -1,7 +1,7 @@
 # Graph memory (Winter's 5th result)
 
 Winter's answer stays exactly the same. Under it (after the cabinet block) you get a 🕸️ block
-in violet → cyan that **stacks** evidence: every piece is numbered and labelled with how it relates
+in a blue dither (deep blue → cyan, like the cabinet's red-orange) that **stacks** evidence: every piece is numbered and labelled with how it relates
 to the others. Nothing is ever hidden, replaced or deleted. No AI anywhere in the graph.
 
 ## Building it (`python tools/graph_build.py`)

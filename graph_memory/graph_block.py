@@ -3,7 +3,8 @@
 Display only: nothing here changes Winter's answer or gets saved to chat history.
 The block STACKS evidence - every piece is numbered, with labels saying how it relates
 to the others (said later than [2], same session as [1], viewer1 said...). Nothing is hidden.
-Colors: violet -> cyan for your words, dim for viewers'. ✓/✗ for every hop.
+Colors: a blue dither (deep blue -> cyan, like the cabinet's red-orange dither) for your words,
+dim for viewers'. ✓/✗ for every hop.
 
 Try it:   python graph_memory/graph_block.py "what camera do you use?"
 """
@@ -14,6 +15,24 @@ from typing import Dict
 
 COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 VIOLET, CYAN = (170, 80, 255), (0, 230, 255)
+# deep blue -> cyan, quantized with a 4x4 Bayer ordered dither (same style as the cabinet's red-orange)
+BLUES = [(10, 30, 160), (20, 70, 220), (30, 120, 255), (0, 170, 255), (0, 220, 255)]
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
+def blue_dither(text: str, row: int = 0) -> str:
+    """Your words in the graph block: blue -> cyan background, dithered."""
+    if not COLOR or not text:
+        return text
+    n, out = max(1, len(text) - 1), []
+    for i, ch in enumerate(text):
+        t = i / n * (len(BLUES) - 1)
+        base, frac = int(t), t - int(t)
+        step = frac > (BAYER[row % 4][i % 4] + 0.5) / 16
+        c = BLUES[min(base + step, len(BLUES) - 1)]
+        fg = "5;15;40" if 0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2] > 110 else "240;250;255"   # readable on light + dark
+        out.append(f"\033[48;2;{c[0]};{c[1]};{c[2]}m\033[38;2;{fg}m{ch}")
+    return "".join(out) + "\033[0m"
 
 
 def violet_cyan(text: str) -> str:
@@ -111,13 +130,13 @@ def render(r: Dict) -> str:
         steps = path["steps"]
         chain = f"[{steps[0][0]}]" + "".join(f" —{why}→ [{n}]" for n, _, why in steps[1:])
         cover = " ".join(f"{w} ✓" for w in path["covered"]) + "".join(f" {w} ✗" for w in path["missing"])
-        lines.append(f"   {violet_cyan(' hop ')} {dim(chain + ' · covers ' + cover)}")
-    for e in ev:
+        lines.append(f"   {blue_dither(' hop ')} {dim(chain + ' · covers ' + cover)}")
+    for row, e in enumerate(ev):
         when = day(e["said_at"]) if e["said_at"] >= 0 else e["source"]
         where = str(e.get("session") or "").split(":")[0]          # the channel (the date is already shown)
         meta = " · ".join([when] + ([where] if where and e["kind"] == "fact" else []) + e["labels"])
         if e["kind"] == "fact":
-            text = violet_cyan(" " + e["text"] + " ")
+            text = blue_dither(" " + e["text"] + " ", row)
         else:
             text = dim(f" {e['who']}: {e['text']} ")
         lines.append(f"   [{e['n']}]{text}  {dim(meta)}")
