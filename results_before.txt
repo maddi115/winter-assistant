@@ -1,0 +1,153 @@
+🔄 Loading embedding model Qwen/Qwen3-Embedding-0.6B...
+🤖 Connecting to Ollama with qwen3.5:4b...
+✅ Ollama connected - using qwen3.5:4b
+🔥 Loading model into the GPU (first time can take ~30s)...
+✅ Model loaded in 0.0s
+✅ Evidence ready: 8041 of your messages (mode=pick, votes=3)
+
+
+❓ do you like burritos?
+🤖 For sure. Burrito with tortilla chips are u fucking kidding OMG I LOVE THAT COMBINATION. [1] I like eating burritos, xxtra hot cheetos and kombucha thats my combo guilty pleasure a. [2] I like eating my burrito de birria with cheese its awesome. [3]
+   [1] twitch · 2025-07-05   [2] twitch · 2025-06-12   [3] twitch · 2025-07-20
+   route=algo  stability=0.877  confidence=0.731  agreement=-
+
+❓ do you like kombucha?
+🤖 Oh yeah. I like kombucha more. [1] I like the bitterness of kombucha. [2] I like eating burritos, xxtra hot cheetos and kombucha thats my combo guilty pleasure a. [3]
+   [1] twitch · 2025-07-23   [2] twitch · 2025-07-18   [3] twitch · 2025-06-12
+   route=algo  stability=0.873  confidence=0.78  agreement=-
+
+❓ do you like hot cheetos?
+🤖 Hmm, not sure I'd say that. Correct me if im wrong but has any1 noticed the xxtra hot cheetos have become less spicy?? and its taste has gone down its taste like regular cheetos. [1] Im not even craving hot cheetos and if I do and decide to eat it I dont even feel like finishing the entire bag like I usually. [2]
+   [1] twitch · 2025-06-24   [2] twitch · 2025-06-22
+   route=algo  stability=0.92  confidence=0.864  agreement=-
+
+❓ do you like soda?
+🤖 Nah. God I hate fuckign soda now I cant even drink orange juice sometimes. [1]
+   [1] twitch · 2025-09-03
+   route=algo  stability=0.86  confidence=0.642  agreement=-
+
+❓ what games do you play?
+🤖 Okay so, we should really play l4d2 sometime its a really cool zombie game. [1] Sometimes I play video games while listening to the stream. [2] Yeah I rather dabble in my ideas than play video games like that ever again. [3]
+   [1] twitch · 2025-07-24   [2] twitch · 2025-07-18   [3] twitch · 2025-08-29
+   route=ai_pick  stability=0.812  confidence=0.599  agreement=0.6666666666666666
+
+❓ what's your favorite food?
+🤖 Lol okay, I like eating burritos, xxtra hot cheetos and kombucha thats my combo guilty pleasure a. [1] I like eating my burrito de birria with cheese its awesome. [2] I start craving hot cheetos, pizza. [3]
+   [1] twitch · 2025-06-12   [2] twitch · 2025-07-20   [3] twitch · 2025-09-03
+   route=ai_pick  stability=0.842  confidence=0.648  agreement=0.6666666666666666
+
+❓ what do you eat with burritos?
+🤖 For real, no bro I eat burritos. [1] Its why I dont eat sheep burrito anymore. [2] Its why I dont eat sheep burrito anymore. [3]
+   [1] twitch · 2025-06-12   [2] twitch · 2025-08-28   [3] twitch · 2025-08-28
+   route=ai_pick  stability=0.867  confidence=0.666  agreement=0.6666666666666666
+
+❓ do you give food to homeless people?
+🤖 Kinda? Idk. I usually give food to homeless people only. [1] I give money to homeless people tbh. [2]
+   [1] twitch · 2025-07-05   [2] twitch · 2025-06-24
+   route=algo  stability=0.948  confidence=0.825  agreement=-
+
+❓ what does your family cook?
+🤖 Ngl, and my family too. [1]
+   [1] twitch · 2025-07-28
+   route=ai_pick  stability=0.784  confidence=0.57  agreement=1.0
+
+❓ did you ever fall off your bike?
+🤖 Not sure honestly. Chefie I fell off my bike. [1]
+   [1] twitch · 2025-06-05
+   route=ai_pick  stability=0.827  confidence=0.756  agreement=0.6666666666666666
+
+❓ do you like jazz?
+🤖 honestly i've never really talked about jazz. why are you asking?
+   route=ai_no_evidence  stability=0.836  confidence=0.436  agreement=-
+
+❓ have you been to paris?
+🤖 idk, i've never really talked about that tbh. have you been?
+   route=ai_no_evidence  stability=0.841  confidence=0.397  agreement=-
+
+❓ have you been to japan?
+🤖 never really talked about that tbh. have you been?
+   route=ai_no_evidence  stability=0.788  confidence=0.422  agreement=-
+
+❓ do you like quantum physics?
+🤖 honestly i've never really talked about quantum physics. why, are you into it?
+   route=ai_no_evidence  stability=0.81  confidence=0.364  agreement=-
+
+❓ do you play golf?
+🤖 never really talked about that tbh. have you?
+   route=ai_no_evidence  stability=0.747  confidence=0.409  agreement=-
+
+❓ do you like wine?
+🤖 Hmm, not sure I'd say that. I wish I had red wine I drink that stuff in 1 day. [1] Like I didnt drink a beer this month other than red wine pinot noir. [2]
+   [1] twitch · 2025-08-15   [2] twitch · 2025-07-29
+   route=algo  stability=0.82  confidence=0.548  agreement=-
+
+❓ do you ski?
+🤖 never really talked about skiing. have you tried it yet?
+   route=ai_no_evidence  stability=0.811  confidence=0.374  agreement=-
+
+❓ what's your favorite movie?
+🤖 idk, i've never really said that. what's yours?
+   route=ai_no_evidence  stability=0.794  confidence=0.64  agreement=0.3333333333333333
+
+❓ do you have a dog?
+🤖 Kinda? Idk. My dad wouldve left the dog under a abandoned bridge tbh. [1]
+   [1] twitch · 2025-07-15
+   route=algo  stability=0.835  confidence=0.538  agreement=-
+
+❓ do you like horses?
+🤖 never really talked about that tbh. do you like them too?
+   route=ai_no_evidence  stability=0.818  confidence=0.425  agreement=-
+
+❓ do you hate burritos?
+🤖 Not really, no. Burrito with tortilla chips are u fucking kidding OMG I LOVE THAT COMBINATION. [1] I like eating burritos, xxtra hot cheetos and kombucha thats my combo guilty pleasure a. [2]
+   [1] twitch · 2025-07-05   [2] twitch · 2025-06-12
+   route=algo  stability=0.88  confidence=0.708  agreement=-
+
+❓ do you hate soda?
+🤖 Yeah, 100%. God I hate fuckign soda now I cant even drink orange juice sometimes. [1]
+   [1] twitch · 2025-09-03
+   route=algo  stability=0.848  confidence=0.668  agreement=-
+
+❓ do you like pizza?
+🤖 Not sure honestly. I wanna buy pizza. [1] I start craving hot cheetos, pizza. [2]
+   [1] twitch · 2025-06-10   [2] twitch · 2025-09-03
+   route=algo  stability=0.858  confidence=0.653  agreement=-
+
+❓ do you play l4d2?
+🤖 Hell yeah. We should really play l4d2 sometime its a really cool zombie game. [1]
+   [1] twitch · 2025-07-24
+   route=algo  stability=0.835  confidence=0.562  agreement=-
+
+❓ do you want to be a streamer?
+🤖 Hmm, not sure I'd say that. When I gwow up I wanna be a streamer and play video games all day. [1] I wanna be a streamer and expect people to just hand me money for nothing in value in return. [2]
+   [1] twitch · 2025-07-03   [2] twitch · 2025-07-14
+   route=algo  stability=0.863  confidence=0.793  agreement=-
+
+❓ do you have a job?
+🤖 For sure. Gosh I like having a job. [1]
+   [1] twitch · 2025-08-23
+   route=algo  stability=0.888  confidence=0.726  agreement=-
+
+❓ do you like cheetos or burritos more?
+🤖 Oh yeah. I like eating burritos, xxtra hot cheetos and kombucha thats my combo guilty pleasure a. [1] Burrito with tortilla chips are u fucking kidding OMG I LOVE THAT COMBINATION. [2] I like eating my burrito de birria with cheese its awesome. [3]
+   [1] twitch · 2025-06-12   [2] twitch · 2025-07-05   [3] twitch · 2025-07-20
+   route=algo  stability=0.858  confidence=0.802  agreement=-
+
+❓ anything else?
+🤖 Kinda? Idk. I might buy cheetos and a burrito. [1] I dont wanna get mcdonalds or stupid pizza I really wanted a burrito. [2]
+   [1] twitch · 2025-06-24   [2] twitch · 2025-07-04
+   route=algo  stability=0.884  confidence=0.638  agreement=-
+
+❓ are you an ai?
+🤖 Yeah, I'm agentWinter, Maddi's AI. I talk as Maddi using things Maddi actually said.
+   [system.txt · system 1]
+   route=fact  stability=-  confidence=-  agreement=-
+
+❓ where do you live?
+🤖 I'm in Los Angeles.
+   [memory.txt · vessel 4]
+   route=fact  stability=-  confidence=-  agreement=-
+
+============================================================
+Routes: {'algo': 15, 'ai_pick': 5, 'ai_no_evidence': 8, 'fact': 2}
+Answered with NO AI at all: 17/30 (56%)

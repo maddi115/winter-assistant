@@ -1,0 +1,426 @@
+🔄 Loading embedding model Qwen/Qwen3-Embedding-0.6B on the CPU (GPU left for the chat model)...
+🤖 Connecting to Ollama with qwen3.5:9b...
+✅ Ollama connected - using qwen3.5:9b
+🔥 Loading model into the GPU (first time can take ~30s)...
+✅ Model loaded in 0.0s
+✅ Evidence ready: 7850 of your messages (mode=pick, votes=3)
+
+21:19:43  🖼️  emotes: 273 from my account's emotes
+21:19:43  🧠 remembering 1 chatters from my own channel
+21:19:43     #winterrs0: HOME - chats freely
+21:19:43     #scentlessoppa: GUEST - answers when talked to, rarely joins in, never starts talking
+21:19:44  🤖 @winterrs0 ready · personality: memory/personality.md
+[0;93m2026-11-10 21:19:44.277804843 [W:onnxruntime:MoonshineModel, device_discovery.cc:164 DiscoverDevicesForPlatform] GPU device discovery failed: device_discovery.cc:89 ReadFileContents Failed to open file: "/sys/class/drm/card0/device/vendor"[m
+21:19:44  📺 #scentlessoppa: 🌴 🚨 🐐 LIFE IS A BEACH | FIRST GLOVELESS MEAL 🐐🚨 🌴 w/ @samx @jenn1etv 🐐🚨 🐐🚨omg🐐🚨 · IRL
+21:19:44  👂 listening to #winterrs0
+21:19:44  👂 listening to #scentlessoppa
+21:19:45  🎧 #scentlessoppa: listening to the streamer (moonshine-voice base, CPU x2)
+21:19:57  🎧 #scentlessoppa heard: "You guys all right thank you for playing perfect i'll show you too Yeah yeah yeah you know what a chickpea is are you love chickpea"  [2.9s]
+21:19:57  👀 #scentlessoppa king3dwin: Sam need Taco Bell   (quiet: no reason to jump in)   [room: 1 lines, 1/min]
+21:20:03  🎧 #scentlessoppa heard: 'Lay, are you serious? Bro, we have to go to school. I recommend the girls to love.'  [2.7s]
+21:20:10  👀 #scentlessoppa cardiganseason: i like yoshi. yoshi is very bouncy and can attack with his tongue.   (quiet: no reason to jump in)   [room: 2 lines, 2/min]
+21:20:13  👀 #scentlessoppa bojadoo: chic fil a   (quiet: no reason to jump in)   [room: 3 lines, 3/min]
+21:20:13  👀 #scentlessoppa xmikey2020x: @crest2p hi crest can u please shoutout @plaxj_   (quiet: talking to someone else)   [room: 4 lines, 4/min]
+21:20:13  👀 #scentlessoppa purgatorygamer758: @crest2p I have been trying to find stinky tofu but I heard a lot of people don’t like sti   (quiet: talking to someone else)   [room: 5 lines, 5/min]
+21:20:15  🎧 #scentlessoppa heard: "Then you get the top salad. Don't make it if you don't want pork. On top of that, then you get an ice cream."  [3.3s]
+21:20:20  👀 #scentlessoppa crest2p: Yoshi tell them about in n ou   (quiet: no reason to jump in)   [room: 6 lines, 6/min]
+21:20:22  🎧 #scentlessoppa heard: "Same doesn't like Taco Bell actually. Max, you're going to see because we... Yeah, yeah, Plaques is a very handsome, handsome. I mean, we're..."  [4.1s]
+21:20:24  👀 #scentlessoppa jay156384: Sam let the women speak   (quiet: no reason to jump in)   [room: 7 lines, 7/min]
+21:20:27  🎧 #scentlessoppa heard: "We'll see. It depends on the location, I think. Wherever it's brought up to us, we're going to do it. Certain locations are better than others. But, you know, the good ones are"  [3.5s]
+21:20:34  👀 #scentlessoppa jay156384: 🤣🤣🤣   (quiet: just a reaction)   [room: 8 lines, 8/min]
+21:20:38  🎧 #scentlessoppa heard: 'consistent though you know you go as well I have two doubles yeah yeah thanks Chris'  [2.2s]
+21:20:40  👀 #scentlessoppa crest2p: @Purgatorygamer758 where you at?   (quiet: talking to someone else)   [room: 9 lines, 9/min]
+21:20:46  🎧 #scentlessoppa heard: 'Jenny First time meeting me rate my poneliness and beautiful'  [3.8s]
+21:20:52  🎧 #scentlessoppa heard: "What? I'm not reading a beautifulness. Okay, ready? What is this? Okay."  [3.9s]
+21:21:05  🎧 #scentlessoppa heard: "And now I don't touch it. I know what I'm doing. I'm trying to fix it. Don't try to hide it."  [4.8s]
+21:21:08  🎧 #scentlessoppa heard: 'Yeah because he just was a dreamer'  [2.4s]
+21:21:20  🎧 #scentlessoppa heard: "That's a good spot. No, you're not Plex. Three time at Plex. Pork and Creezy. Yeah, eight is good, guys. Eight is good. That's a good score"  [7.7s]
+21:21:27  🎧 #scentlessoppa heard: "I'm going to change the door. Yeah, I'm going to change the door."  [3.1s]
+21:21:34  🎧 #scentlessoppa heard: 'How much are you? Whatever is in the middle of this act, we need to be. Uh, uh, uh.'  [3.7s]
+21:21:37  🔎 #scentlessoppa read the room -> quiet: coherence votes said no
+          ┌ last 8:
+          │ [1] KING3DWIN: Sam need Taco Bell
+          │ [2] CardiganSeason: i like yoshi. yoshi is very bouncy and can attack with his tongue.
+          │ [3] bojadoo: chic fil a
+          │ [4] xmikey2020x: @crest2p hi crest can u please shoutout @plaxj_
+          │ [5] Purgatorygamer758: @crest2p I have been trying to find stinky tofu but I heard a lot of people don’t like stinky tofu
+          │ [6] crest2p: Yoshi tell them about in n ou
+          │ [7] jay156384: Sam let the women speak
+          │ [8] crest2p: @Purgatorygamer758 where you at?
+          │ now: The streamer is discussing food preferences, specifically mentioning that 'Same' doesn't like Taco Bell and joking about Plaques being handsome.
+          │ threads: Food recommendations and discussions (Taco Bell, Chick-fil-A, Stinky Tofu) [1, 3, 5] · Yoshi character trivia [2, 6] · Shoutout request for @plaxj_ [4]
+          │ live: Food recommendations and discussions (Taco Bell, Chick-fil-A, Stinky Tofu)   (AI's own pick: none)
+          │ wrote: 'stinky tofu or taco bell' (sure 0.90)
+          │ explain test: ok
+          │ scores (topic/regular/sense/adds): [[4, 4, 5, 3], [5, 5, 5, 4], [4, 3, 4, 3]]
+          │ -> quiet: coherence votes said no
+21:21:40  🎧 #scentlessoppa heard: "Five years Stint crack here in the middle. That's right, that's yours."  [3.8s]
+21:21:44  👀 #scentlessoppa plaxj_: No don't shout me out I'm a loser chud   (quiet: no reason to jump in)   [room: 10 lines, 0/min]
+21:21:44  👀 #scentlessoppa king3dwin: LUL   (quiet: just a reaction)   [room: 11 lines, 1/min]
+21:21:44  👀 #scentlessoppa bojadoo: LUL   (quiet: just a reaction)   [room: 12 lines, 2/min]
+21:21:44  👀 #scentlessoppa xmikey2020x: true   (quiet: just a reaction)   [room: 13 lines, 3/min]
+21:21:44  👀 #scentlessoppa bojadoo: WW   (quiet: no reason to jump in)   [room: 14 lines, 4/min]
+21:21:50  👀 #scentlessoppa bojadoo: thats a high score   (quiet: no reason to jump in)   [room: 15 lines, 5/min]
+21:21:50  👀 #scentlessoppa leeperryar: mkoGiggle   (quiet: just a reaction)   [room: 16 lines, 6/min]
+21:21:52  🎧 #scentlessoppa heard: "Fifty, that's no mean trade. Oh. I checked i am"  [3.7s]
+21:21:56  👀 #scentlessoppa vynsain: Don't touch it. He's a director   (quiet: no reason to jump in)   [room: 17 lines, 7/min]
+21:21:58  🎧 #scentlessoppa heard: 'So the plan is, what are we going to do? We are just going to lock in.'  [3.6s]
+21:22:04  👀 #scentlessoppa purgatorygamer758: On me I’m from Midwest but yeah stinky tofu in inaccesible here   (quiet: no reason to jump in)   [room: 18 lines, 8/min]
+21:22:09  🎧 #scentlessoppa heard: "Oh no you are thinking a sim card that's what i'm saying yoshi yeah you don't have to complete my sentence his brother yeah he's gonna be on my"  [7.3s]
+21:22:11  👀 #scentlessoppa crest2p: Yoshi help him fix it   (quiet: no reason to jump in)   [room: 19 lines, 9/min]
+21:22:17  🎧 #scentlessoppa heard: "Shut. Follow this a bit. And then we're going to read it too. I think... It's the thing of funny... Funny looks and funny..."  [5.4s]
+21:22:17  👀 #scentlessoppa vynsain: He's from Los Angeles   (quiet: no reason to jump in)   [room: 20 lines, 10/min]
+21:22:22  👀 #scentlessoppa chato__: dont touch it   (quiet: no reason to jump in)   [room: 21 lines, 11/min]
+21:22:22  👀 #scentlessoppa xmikey2020x: scentlUtterDespair zzzsusge   (quiet: no reason to jump in)   [room: 22 lines, 12/min]
+21:22:22  👀 #scentlessoppa hostiles_rs: @vynsain and stunt cock cameraman   (quiet: talking to someone else)   [room: 23 lines, 13/min]
+21:22:22  👀 #scentlessoppa jay156384: 8/50   (quiet: no reason to jump in)   [room: 24 lines, 14/min]
+21:22:22  👀 #scentlessoppa purgatorygamer758: J   (quiet: no reason to jump in)   [room: 25 lines, 15/min]
+21:22:22  🎧 #scentlessoppa heard: "I'm funny. Okay, look animated. It's no means, but you're faced with during anime. And we always have so hard, especially."  [4.1s]
+21:22:29  🎧 #scentlessoppa heard: "I, I Mine's just born. Like, di-pills. I only do this stuff on stream. Like, me do this on-post-lays."  [5.2s]
+21:22:39  🎧 #scentlessoppa heard: 'You have to find Sam a wife. Would you marry Sam?'  [3.4s]
+21:22:47  🎧 #scentlessoppa heard: "To give him his green card. No. Johnny. No. You don't have to live under the one rule. Why did you ask that question? We didn't. Wait, no."  [4.9s]
+21:22:52  🎧 #scentlessoppa heard: "Because Chat's bringing it up, you know? To get citizenship. Because he's telling me... Why don't you just grind one? In like this, this, this"  [4.3s]
+21:22:56  🔎 #scentlessoppa read the room -> quiet: explain test: about a different conversation
+          ┌ last 15:
+          │ [1] bojadoo: chic fil a
+          │ [2] xmikey2020x: @crest2p hi crest can u please shoutout @plaxj_
+          │ [3] Purgatorygamer758: @crest2p I have been trying to find stinky tofu but I heard a lot of people don’t like stinky tofu
+          │ [4] crest2p: Yoshi tell them about in n ou
+          │ [5] jay156384: Sam let the women speak
+          │ [6] crest2p: @Purgatorygamer758 where you at?
+          │ [7] plaxj_: No don't shout me out I'm a loser chud
+          │ [8] bojadoo: thats a high score
+          │ [9] vynsain: Don't touch it. He's a director
+          │ [10] Purgatorygamer758: On me I’m from Midwest but yeah stinky tofu in inaccesible here
+          │ [11] crest2p: Yoshi help him fix it
+          │ [12] vynsain: He's from Los Angeles
+          │ [13] Chato__: dont touch it
+          │ [14] xmikey2020x: scentlUtterDespair zzzsusge
+          │ [15] HOSTILES_RS: @vynsain and stunt cock cameraman
+          │ now: The streamer is joking about a 'no mean trade' involving a Sim card while guests discuss food.
+          │ threads: Discussion about stinky tofu availability and locations [3, 6, 10] · Shoutout request for @plaxj_ which they decline [2, 4, 7, 11]
+          │ live: Shoutout request for @plaxj_ which they decline   (AI's own pick: none)
+          │ wrote: 'stinky tofu sounds dangerous' (sure 0.90)
+          │ explain test: explain test: about a different conversation
+          │ -> quiet: explain test: about a different conversation
+21:23:05  🎧 #scentlessoppa heard: "I don't get one. But he doesn't want Thailand citizenship code. No, I don't want any citizenship. I want a lady boy."  [4.8s]
+21:23:05  👀 #scentlessoppa agentmaddi_prime: the angle is fuckd up i cant see yoshi   (quiet: chat on one topic, but let it go)   [room: 26 lines, 7/min]
+21:23:05  👀 #scentlessoppa vynsain: @HOSTILES_RS C camera operator   (quiet: talking to someone else)   [room: 27 lines, 8/min]
+21:23:05  ⚠️  Chat connection lost (ConnectionClosedError: sent 1011 (internal error) keepalive ping timeout; no close frame received) - retrying in 1s
+21:23:07  👂 listening to #winterrs0
+21:23:07  👂 listening to #scentlessoppa
+21:23:09  🎧 #scentlessoppa heard: "So what is the? That's what we have to take Sandler West Holly. I mean, Sandler."  [2.7s]
+21:23:14  🎧 #scentlessoppa heard: "What song yeah there's nothing wrong with that"  [1.7s]
+21:23:26  👀 #scentlessoppa 33arnol: 1   (quiet: no reason to jump in)   [room: 28 lines, 2/min]
+21:23:26  🎧 #scentlessoppa heard: "It's just a very specific... It's specific and it's harder to find. You know, that's compatible with you."  [2.5s]
+21:23:31  👀 #scentlessoppa boldvoyager: 1   (quiet: no reason to jump in)   [room: 29 lines, 3/min]
+21:23:32  🎧 #scentlessoppa heard: "This is going to be a cultural behind it i have to find chat press one if you're a lady boy yeah i don't want"  [1.9s]
+21:23:39  🎧 #scentlessoppa heard: "Yeah, true, V. In our system, here's Ms. Gad. No, I don't mean no citizenship, no money. I'm a full package. Yeah."  [2.9s]
+21:23:47  👀 #scentlessoppa lm_ly: jennie is choegoya   (quiet: no reason to jump in)   [room: 30 lines, 4/min]
+21:23:47  👀 #scentlessoppa staycherry: @33arnol x33arnSus   (quiet: talking to someone else)   [room: 31 lines, 5/min]
+21:23:47  👀 #scentlessoppa lm_ly: 1   (quiet: no reason to jump in)   [room: 32 lines, 6/min]
+21:23:49  👀 #scentlessoppa vynsain: fanfSmile   (quiet: just a reaction)   [room: 33 lines, 7/min]
+21:23:50  🎧 #scentlessoppa heard: "I want somebody I don't know there's a lady voicely I want somebody I post there on there hopefully yeah"  [2.4s]
+21:23:56  🎧 #scentlessoppa heard: 'Can you, but so you are very comfortable. You love Saudi Arabia. You have all your businesses.'  [2.6s]
+21:24:03  🎧 #scentlessoppa heard: "you know, your currency, your Riz all over there. You don't need to move anywhere else, but how are you going to bring a lady boy into Saudi Arabia, though?"  [3.4s]
+21:24:05  👀 #scentlessoppa vynsain: He's a sexpat   (quiet: no reason to jump in)   [room: 34 lines, 8/min]
+21:24:08  👀 #scentlessoppa staycherry: tuck and roll?   (quiet: no reason to jump in)   [room: 35 lines, 8/min]
+21:24:12  👀 #scentlessoppa hostiles_rs: scentlLOL StayCherry   (quiet: just a reaction)   [room: 36 lines, 9/min]
+21:24:13  🎧 #scentlessoppa heard: 'Digging into, you know? I live.'  [1.2s]
+21:24:17  👀 #scentlessoppa vynsain: Tuk tuk patrol   (quiet: no reason to jump in)   [room: 37 lines, 10/min]
+21:24:19  👀 #scentlessoppa staycherry: @HOSTILES_RS LUL   (quiet: talking to someone else)   [room: 38 lines, 11/min]
+21:24:20  🎧 #scentlessoppa heard: "You'll leave for it. It's unexplained. Yeah. Maybe some people will marry somebody."  [2.2s]
+21:24:26  👀 #scentlessoppa 33arnol: @StayCherry lunadri4   (quiet: talking to someone else)   [room: 39 lines, 11/min]
+21:24:27  🎧 #scentlessoppa heard: 'Go back home and then go back to visits and then go back. I see. Lots of traveling. Yeah. But now, to be honest, I think next year...'  [2.8s]
+21:24:33  👀 #scentlessoppa vynsain: Trap baby   (quiet: no reason to jump in)   [room: 40 lines, 11/min]
+21:24:38  🎧 #scentlessoppa heard: 'I have to get somebody pregnant. My plan is to get somebody pregnant next year. Yeah.'  [2.5s]
+21:24:43  👀 #scentlessoppa guiltyfreegaming: Weird!   (quiet: no reason to jump in)   [room: 41 lines, 11/min]
+21:24:45  🎧 #scentlessoppa heard: "Yoshi why did you look at Jenny why did he go that he's like the Jenny like"  [3.5s]
+21:24:52  🎧 #scentlessoppa heard: "No, I'm married. So for me, marriage is the way."  [3.2s]
+21:25:03  🎧 #scentlessoppa heard: 'Thank you Yeah to pregnancy like i might want to marry somebody in getting in pregnant as asf'  [3.1s]
+21:25:03  🔎 #scentlessoppa read the room -> quiet: coherence votes said no
+          ┌ last 15:
+          │ [1] bojadoo: thats a high score
+          │ [2] vynsain: Don't touch it. He's a director
+          │ [3] Purgatorygamer758: On me I’m from Midwest but yeah stinky tofu in inaccesible here
+          │ [4] crest2p: Yoshi help him fix it
+          │ [5] vynsain: He's from Los Angeles
+          │ [6] Chato__: dont touch it
+          │ [7] xmikey2020x: scentlUtterDespair zzzsusge
+          │ [8] HOSTILES_RS: @vynsain and stunt cock cameraman
+          │ [9] agentmaddi_prime: the angle is fuckd up i cant see yoshi
+          │ [10] vynsain: @HOSTILES_RS C camera operator
+          │ [11] lm_ly: jennie is choegoya
+          │ [12] vynsain: He's a sexpat
+          │ [13] StayCherry: tuck and roll?
+          │ [14] vynsain: Tuk tuk patrol
+          │ [15] vynsain: Trap baby
+          │ now: The chat is joking about the streamer's location and background while reacting to the gameplay.
+          │ threads: Discussion about the character Yoshi and the camera operator [4, 9, 10] · Comments on the streamer's origin and status [2, 5, 8, 10, 12]
+          │ live: Comments on the streamer's origin and status   (AI's own pick: none)
+          │ wrote: 'sexpat in inaccesible' (sure 0.90)
+          │ explain test: ok
+          │ scores (topic/regular/sense/adds): [[4, 3, 2, 2], [5, 4, 5, 4], [4, 2, 3, 3]]
+          │ -> quiet: coherence votes said no
+21:25:09  🎧 #scentlessoppa heard: "Things? Why? Because culture is different. Yeah, I want to see babies of me because they don't think I should..."  [2.9s]
+21:25:10  👀 #scentlessoppa chato__: sam has to get someone pregnant at twitchcon   (quiet: no reason to jump in)   [room: 42 lines, 7/min]
+21:25:14  👀 #scentlessoppa jay156384: Tell him u can’t get lady boys pregnant   (quiet: chat on one topic, but let it go)   [room: 43 lines, 7/min]
+21:25:16  🎧 #scentlessoppa heard: 'The briquerade, or should I stop for the clario? Okay. Okay. Yeah, like, procreate, yeah, should I...'  [4.4s]
+21:25:19  👀 #scentlessoppa vynsain: Sounded like pregnancy first. Then marriage   (quiet: no reason to jump in)   [room: 44 lines, 7/min]
+21:25:22  👀 #scentlessoppa 33arnol: W pregnancy x33arnSMART2   (quiet: chat on one topic, but let it go)   [room: 45 lines, 7/min]
+21:25:22  👀 #scentlessoppa cm_nyc: jenn1eDaisy jenn1eDaisy jenn1eDaisy jenn1eDaisy   (quiet: just a reaction)   [room: 46 lines, 8/min]
+21:25:22  👀 #scentlessoppa philski: end it   (quiet: no reason to jump in)   [room: 47 lines, 9/min]
+21:25:26  👀 #scentlessoppa vynsain: He wants his money to go to his heir   (quiet: no reason to jump in)   [room: 48 lines, 9/min]
+21:25:26  👀 #scentlessoppa staycherry: SamsFavoriteTV   (quiet: just a reaction)   [room: 49 lines, 10/min]
+21:25:26  👀 #scentlessoppa plaxj_: Mpreg   (quiet: no reason to jump in)   [room: 50 lines, 11/min]
+21:25:27  🎧 #scentlessoppa heard: 'Procreate or should I end the bloodline? I think seven months to have is on bloodline. I think seven months to have is on bloodline.'  [2.8s]
+21:25:33  👀 #scentlessoppa jay156384: Sam can have four wives   (quiet: no reason to jump in)   [room: 50 lines, 12/min]
+21:25:34  🎧 #scentlessoppa heard: "Baby, whatever you call it. It's on an offspring. And I have 11 minimum? Yeah. 11? Wow. So now a full lobby among us. Yeah."  [3.8s]
+21:25:36  👀 #scentlessoppa vynsain: Every twitch streamer is ending their own bloodline. No one having kids   (quiet: no reason to jump in)   [room: 50 lines, 12/min]
+21:25:39  🎧 #scentlessoppa heard: 'But you can make one of them your cameraman or camera girl. Shut up. Sam has to get someone pregnant at 2 Chicago.'  [3.0s]
+21:25:39  👀 #scentlessoppa purgatorygamer758: End the bloodline   (quiet: chat on one topic, but let it go)   [room: 50 lines, 13/min]
+21:25:51  🎧 #scentlessoppa heard: "Oh my god. No, so, we look at that man. Bill, of course, we'll skyset in- in-gets. Oh, why? Oh, that's..."  [3.5s]
+21:25:52  🔎 #scentlessoppa read the room -> quiet: made something up (word check)
+          ┌ last 15:
+          │ [1] vynsain: @HOSTILES_RS C camera operator
+          │ [2] lm_ly: jennie is choegoya
+          │ [3] vynsain: He's a sexpat
+          │ [4] StayCherry: tuck and roll?
+          │ [5] vynsain: Tuk tuk patrol
+          │ [6] vynsain: Trap baby
+          │ [7] Chato__: sam has to get someone pregnant at twitchcon
+          │ [8] jay156384: Tell him u can’t get lady boys pregnant
+          │ [9] vynsain: Sounded like pregnancy first. Then marriage
+          │ [10] 33arnol: W pregnancy x33arnSMART2
+          │ [11] philski: end it
+          │ [12] vynsain: He wants his money to go to his heir
+          │ [13] jay156384: Sam can have four wives
+          │ [14] vynsain: Every twitch streamer is ending their own bloodline. No one having kids
+          │ [15] Purgatorygamer758: End the bloodline
+          │ now: The chat is joking about Sam needing to get someone pregnant at TwitchCon or end his 'bloodline' by hiring a cameraman.
+          │ threads: Sam getting someone pregnant and the idea of him having multiple wives [7, 8, 10, 12, 13, 15] · Jennie's Korean name (Choegoya) [2] · Random chat jokes about Tuk Tuk patrol and trap baby [4, 5, 6]
+          │ live: Sam getting someone pregnant and the idea of him having multiple wives   (AI's own pick: none)
+          │ wrote: 'sam has to get someone pregnant at twitchcon' (sure 0.90)
+          │ wrote: "lul, sam better find a camera operator who isn't a bot" (sure 0.85)
+          │ -> quiet: made something up (word check)
+21:25:55  👀 #scentlessoppa purgatorygamer758: Sam marry his cousin   (quiet: chat on one topic, but let it go)   [room: 50 lines, 13/min]
+21:25:57  🎧 #scentlessoppa heard: 'Try the first one. Let me add this for you, right? And then if you have more money, you can have more lives or something like that. How does that work?'  [3.6s]
+21:25:58  👀 #scentlessoppa lm_ly: spread your seed Sam   (quiet: no reason to jump in)   [room: 50 lines, 14/min]
+21:25:58  👀 #scentlessoppa 33arnol: Twitchcon baby   (quiet: no reason to jump in)   [room: 50 lines, 15/min]
+21:26:03  👀 #scentlessoppa purgatorygamer758: He’s marrying his cousin   (quiet: chat on one topic, but let it go)   [room: 50 lines, 15/min]
+21:26:03  🎧 #scentlessoppa heard: "Usually, nobody marries four unless they're rich. Like, you see how rappers have like four baby mamas, five baby mamas? Yeah."  [3.5s]
+21:26:14  👀 #scentlessoppa vynsain: Baby mamas u don't have to marry   (quiet: chat on one topic, but let it go)   [room: 50 lines, 14/min]
+21:26:15  🎧 #scentlessoppa heard: "Instead of baby mamas, you just have widespread. Yeah, spread your seats and... No, but I don't think I can have farthest."  [3.6s]
+21:26:20  🎧 #scentlessoppa heard: "I think it's because otherwise you can you can have your have um well i think it's either one that's like like"  [2.5s]
+21:26:26  🎧 #scentlessoppa heard: 'perfect or just you know do you have all of different ethnicities I just'  [1.9s]
+21:26:26  👀 #scentlessoppa xmikey2020x: BabyRage   (quiet: just a reaction)   [room: 50 lines, 11/min]
+21:26:35  👀 #scentlessoppa vynsain: Nick Canon has a whole NBA Roster of kids   (quiet: no reason to jump in)   [room: 50 lines, 8/min]
+21:26:41  👀 #scentlessoppa jay156384: He might have 1 wife and three lady boys in Thailand   (quiet: no reason to jump in)   [room: 50 lines, 7/min]
+21:26:41  🎧 #scentlessoppa heard: "So four wives, usually when you're like travel a lot, when you're like in the army and like, you know, you keep fighting from Kansi to Kansi."  [5.1s]
+21:26:45  👀 #scentlessoppa hostiles_rs: LUL jennie's face   (quiet: no reason to jump in)   [room: 50 lines, 8/min]
+21:26:45  👀 #scentlessoppa 33arnol: @HOSTILES_RS LUL LUL   (quiet: talking to someone else)   [room: 50 lines, 9/min]
+21:26:46  🎧 #scentlessoppa heard: "So you don't have a place to stay. That's why you have four. You have different... You were the same race. Not for me, I don't."  [4.2s]
+21:26:51  🎧 #scentlessoppa heard: "I think Sam the good fit for Sam though he finds a wife inside he is if she's studied abroad"  [2.7s]
+21:26:56  🔎 #scentlessoppa read the room -> quiet: touchy topic (wife) - staying out of it
+          ┌ last 15:
+          │ [1] vynsain: Sounded like pregnancy first. Then marriage
+          │ [2] 33arnol: W pregnancy x33arnSMART2
+          │ [3] philski: end it
+          │ [4] vynsain: He wants his money to go to his heir
+          │ [5] jay156384: Sam can have four wives
+          │ [6] vynsain: Every twitch streamer is ending their own bloodline. No one having kids
+          │ [7] Purgatorygamer758: End the bloodline
+          │ [8] Purgatorygamer758: Sam marry his cousin
+          │ [9] lm_ly: spread your seed Sam
+          │ [10] 33arnol: Twitchcon baby
+          │ [11] Purgatorygamer758: He’s marrying his cousin
+          │ [12] vynsain: Baby mamas u don't have to marry
+          │ [13] vynsain: Nick Canon has a whole NBA Roster of kids
+          │ [14] jay156384: He might have 1 wife and three lady boys in Thailand
+          │ [15] HOSTILES_RS: LUL jennie's face
+          │ now: The streamer is joking about rappers having multiple partners and the chat is reacting with memes about pregnancy, bloodlines, and marriage.
+          │ threads: Chat discussing the streamer's joke about 'baby mamas' versus marriage and sprea [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] · A single comment making fun of Jennie's face [15]
+          │ live: Chat discussing the streamer's joke about 'baby mamas' versus marriage and sprea   (AI's own pick: none)
+          │ -> quiet: touchy topic (wife) - staying out of it
+21:27:00  👀 #scentlessoppa vynsain: Harem not Haram   (quiet: no reason to jump in)   [room: 50 lines, 7/min]
+21:27:04  🎧 #scentlessoppa heard: "This so she would understand you more yeah it's yeah no that i think they're gonna buy i think that's how they car you know but if you can't be with someone"  [3.8s]
+21:27:04  👀 #scentlessoppa boldvoyager: Marry a Torta who can cook Mexican food Sam   (quiet: no reason to jump in)   [room: 50 lines, 8/min]
+21:27:04  👀 #scentlessoppa jenn1etv: Lollll   (quiet: just a reaction)   [room: 50 lines, 9/min]
+21:27:07  👀 #scentlessoppa jenn1etv: What da fuck is this convo   (quiet: no reason to jump in)   [room: 50 lines, 10/min]
+21:27:07  👀 #scentlessoppa hostiles_rs: KEKW   (quiet: just a reaction)   [room: 50 lines, 11/min]
+21:27:07  👀 #scentlessoppa vynsain: Men conversations   (quiet: no reason to jump in)   [room: 50 lines, 12/min]
+21:27:10  🎧 #scentlessoppa heard: "It's totally 100% traditional. Yeah, it's be a pop. No, it's be a pop. You think he should have to be really traditional? No, like..."  [3.8s]
+21:27:12  👀 #scentlessoppa invisiblemonkey: He needs to go back to Kansas to find a wife   (quiet: no reason to jump in)   [room: 50 lines, 12/min]
+21:27:17  🎧 #scentlessoppa heard: "There's no boat if she lives and if she already lives in the sun. I think if they are international students, they're going to clash."  [4.9s]
+21:27:19  👀 #scentlessoppa staycherry: 4 + 1 ladyboy   (quiet: no reason to jump in)   [room: 50 lines, 13/min]
+21:27:25  👀 #scentlessoppa xmikey2020x: everyone study a broad   (quiet: no reason to jump in)   [room: 50 lines, 14/min]
+21:27:30  🎧 #scentlessoppa heard: "No, no, because then she's going to understand him a little bit more. Well, at first, yes, but then later down the line, they have to..."  [6.0s]
+21:27:32  👀 #scentlessoppa vynsain: We have plenty of broads in California   (quiet: no reason to jump in)   [room: 50 lines, 13/min]
+21:27:37  🎧 #scentlessoppa heard: 'You think he needs so many very traditional submissions i think so yes i know i want a dominant wife yeah he would be bored he would be bored'  [6.8s]
+21:27:40  👀 #scentlessoppa chato__: follow your heart sam get a lady baby   (quiet: no reason to jump in)   [room: 50 lines, 13/min]
+21:27:41  🎧 #scentlessoppa heard: "Everyone studied abroad. That's his point. Jenny's eye. Was it?"  [4.5s]
+21:27:45  👀 #scentlessoppa hostiles_rs: sattam can just be a switch EZ   (quiet: no reason to jump in)   [room: 50 lines, 12/min]
+21:27:50  👀 #scentlessoppa vynsain: UCLA not so many broads   (quiet: chat on one topic, but let it go)   [room: 50 lines, 12/min]
+21:27:50  👀 #scentlessoppa xmikey2020x: W @vynsain   (quiet: talking to someone else)   [room: 50 lines, 13/min]
+21:27:52  🎧 #scentlessoppa heard: "Oh, Jenny. Oh, Jenny. When you're a blog, follow your heart stand, get a link. If you really want to..."  [3.9s]
+21:27:57  🎧 #scentlessoppa heard: 'But the unfortunate reality is left to have a secret relationship if you had died, you know? No.'  [2.8s]
+21:27:58  🔎 #scentlessoppa read the room -> quiet: touchy topic (mexican) - staying out of it
+          ┌ last 15:
+          │ [1] vynsain: Baby mamas u don't have to marry
+          │ [2] vynsain: Nick Canon has a whole NBA Roster of kids
+          │ [3] jay156384: He might have 1 wife and three lady boys in Thailand
+          │ [4] HOSTILES_RS: LUL jennie's face
+          │ [5] vynsain: Harem not Haram
+          │ [6] Boldvoyager: Marry a Torta who can cook Mexican food Sam
+          │ [7] JENN1ETV: What da fuck is this convo
+          │ [8] vynsain: Men conversations
+          │ [9] Invisiblemonkey: He needs to go back to Kansas to find a wife
+          │ [10] StayCherry: 4 + 1 ladyboy
+          │ [11] xmikey2020x: everyone study a broad
+          │ [12] vynsain: We have plenty of broads in California
+          │ [13] Chato__: follow your heart sam get a lady baby
+          │ [14] HOSTILES_RS: sattam can just be a switch EZ
+          │ [15] vynsain: UCLA not so many broads
+          │ now: The chat is jokingly debating whether the streamer needs to marry a 'Torta' or find a wife in Kansas while discussing harem dynamics.
+          │ threads: Jokes about marrying a Torta and finding wives in California vs. Kansas [6, 9, 12, 13, 15]
+          │ live: Jokes about marrying a Torta and finding wives in California vs. Kansas   (AI's own pick: none)
+          │ -> quiet: touchy topic (mexican) - staying out of it
+21:28:06  🎧 #scentlessoppa heard: "I have had my whole phase in college. I don't need to experiment nothing. I don't need to experiment."  [5.7s]
+21:28:06  👀 #scentlessoppa vynsain: Victorville probably can have a crack baby   (quiet: no reason to jump in)   [room: 50 lines, 11/min]
+21:28:06  👀 #scentlessoppa purgatorygamer758: A hundred   (quiet: no reason to jump in)   [room: 50 lines, 12/min]
+21:28:12  👀 #scentlessoppa vynsain: Missing a couple teeth   (quiet: no reason to jump in)   [room: 50 lines, 10/min]
+21:28:17  🎧 #scentlessoppa heard: "I just want to unlock in and marriage. I don't want to say they're about, yeah. I need to use collab with Jin."  [5.5s]
+21:28:19  👀 #scentlessoppa jay156384: He has to have a halal marriage not a Harlem marriage   (quiet: no reason to jump in)   [room: 50 lines, 9/min]
+21:28:22  🎧 #scentlessoppa heard: "Why? I just need San Pablo Jimmy. You want to see it happen? I have to. They're going to clutch."  [4.4s]
+21:28:24  👀 #scentlessoppa hostiles_rs: Chatting jinny mentioned   (quiet: no reason to jump in)   [room: 50 lines, 10/min]
+21:28:29  🎧 #scentlessoppa heard: "Oh, Megan Archie's in my... Well, Jenny already knows me, and she said when she, if like, she has hinted if we could have..."  [5.0s]
+21:28:30  👀 #scentlessoppa plaxj_: I'll be a good husband for Sam   (quiet: no reason to jump in)   [room: 50 lines, 10/min]
+21:28:40  🎧 #scentlessoppa heard: "Because she knows on the only artist in my own the middle east and it's all thanks to sukha's blood remember i i collided sukha's blood and he is"  [4.1s]
+21:28:47  🎧 #scentlessoppa heard: "Very close to her, you know, so she sold back in that break. I already, I know that you and I'm going to Atlanta. All right, I know you and I'm just logging."  [5.2s]
+21:28:48  👀 #scentlessoppa vynsain: We should take a shot every time he says "only irl streamer in the middle east"   (quiet: no reason to jump in)   [room: 50 lines, 8/min]
+21:28:54  🎧 #scentlessoppa heard: "So, I mean, see, you're going to cry. Did Pierre go to the Argus? Did Pierre go to the Argus? Did Pierre go to the Argus? Did Pierre go to the Argus? Did Pierre go to the" (dropped: repeats (lyrics?))  [6.1s]
+21:28:56  👀 #scentlessoppa jay156384: @vynsain x33arnMADDIE   (quiet: talking to someone else)   [room: 50 lines, 7/min]
+21:29:05  🎧 #scentlessoppa heard: "Yeah, yeah, yeah. Park says he'll be good shoes then. I actually love his a great wife. He cooks, he cleans, you know."  [5.2s]
+21:29:11  🎧 #scentlessoppa heard: "Who loves to stream too? Yeah. You know, you guys find me. I'm just a background actor. I'm not going to answer to my name."  [4.8s]
+21:29:16  🎧 #scentlessoppa heard: "What are you talking about yesterday? I think IRL's the weirdest one. What are we using?"  [4.1s]
+21:29:21  🔎 #scentlessoppa read the room -> quiet: explain test: about a different conversation
+          ┌ last 15:
+          │ [1] vynsain: Men conversations
+          │ [2] Invisiblemonkey: He needs to go back to Kansas to find a wife
+          │ [3] StayCherry: 4 + 1 ladyboy
+          │ [4] xmikey2020x: everyone study a broad
+          │ [5] vynsain: We have plenty of broads in California
+          │ [6] Chato__: follow your heart sam get a lady baby
+          │ [7] HOSTILES_RS: sattam can just be a switch EZ
+          │ [8] vynsain: UCLA not so many broads
+          │ [9] vynsain: Victorville probably can have a crack baby
+          │ [10] Purgatorygamer758: A hundred
+          │ [11] vynsain: Missing a couple teeth
+          │ [12] jay156384: He has to have a halal marriage not a Harlem marriage
+          │ [13] HOSTILES_RS: Chatting jinny mentioned
+          │ [14] plaxj_: I'll be a good husband for Sam
+          │ [15] vynsain: We should take a shot every time he says "only irl streamer in the middle east"
+          │ now: Chat is jokingly suggesting the streamer go back to Kansas or Victorville to find a wife, while others make random comments about ladyboys and marriage
+          │ threads: Suggestions for where the streamer should go to find a wife [2, 4, 5, 8, 9, 10, 11, 12] · Comments about Sam getting a partner or being a husband himself [6, 13, 14]
+          │ live: Comments about Sam getting a partner or being a husband himself   (AI's own pick: none)
+          │ wrote: 'vynsain wants to bet on that crack baby' (sure 0.80)
+          │ explain test: explain test: about a different conversation
+          │ -> quiet: explain test: about a different conversation
+21:29:28  🎧 #scentlessoppa heard: "Two I didn't say it to love you guys would be totally trash"  [3.8s]
+21:29:29  👀 #scentlessoppa chato__: plaxj would be perfect for sam   (quiet: no reason to jump in)   [room: 50 lines, 3/min]
+21:29:29  👀 #scentlessoppa cm_nyc: jenn1eLikejennie jenn1eLikejennie jenn1eLikejennie   (quiet: just a reaction)   [room: 50 lines, 4/min]
+21:29:33  👀 #scentlessoppa clockwork__ninja: he is famous   (quiet: no reason to jump in)   [room: 50 lines, 5/min]
+21:29:35  🎧 #scentlessoppa heard: 'We should make sure we shot every guy that only I have. Now, are you, send us, are you taller than blacks?'  [4.7s]
+21:29:38  👀 #scentlessoppa vynsain: He's said it plenty   (quiet: no reason to jump in)   [room: 50 lines, 6/min]
+21:29:41  🎧 #scentlessoppa heard: "No, the plaques is taller than me. God damn. I think I'm the biggest one out of everyone. Are you solo, Vanessa? You wave your hands?"  [4.7s]
+21:29:42  👀 #scentlessoppa purgatorygamer758: Plax is 6’4   (quiet: no reason to jump in)   [room: 50 lines, 6/min]
+21:29:45  👀 #scentlessoppa purgatorygamer758: But he’s skinny   (quiet: no reason to jump in)   [room: 50 lines, 7/min]
+21:29:53  🎧 #scentlessoppa heard: "I didn't always say my word in my comments. They're pretty close. I don't, yeah, I'm not keeping track. I think I'm slick. I know Fox is smaller than me, though. I"  [5.0s]
+21:29:57  🎧 #scentlessoppa heard: 'Lacks would be perfect for Sam. Yeah, but...'  [3.1s]
+21:29:58  👀 #scentlessoppa 310ajusshi: domo is 7 2   (quiet: no reason to jump in)   [room: 50 lines, 7/min]
+21:30:04  🎧 #scentlessoppa heard: 'This is not 6\'4", but he is very tall. You know, I would like to see... I\'ll make a new streamer.'  [3.8s]
+21:30:08  👀 #scentlessoppa purgatorygamer758: I mean to say 6’2 or 4   (quiet: no reason to jump in)   [room: 50 lines, 7/min]
+21:30:08  👀 #scentlessoppa purgatorygamer758: 3   (quiet: no reason to jump in)   [room: 50 lines, 8/min]
+21:30:14  👀 #scentlessoppa purgatorygamer758: I can’t type   (quiet: no reason to jump in)   [room: 50 lines, 9/min]
+21:30:16  🎧 #scentlessoppa heard: "I don't know anything. I want to see him at FYI. Yeah, Thomas."  [3.8s]
+21:30:22  🔎 #scentlessoppa read the room -> quiet: touchy topic (skinny) - staying out of it
+          ┌ last 15:
+          │ [1] vynsain: Victorville probably can have a crack baby
+          │ [2] Purgatorygamer758: A hundred
+          │ [3] vynsain: Missing a couple teeth
+          │ [4] jay156384: He has to have a halal marriage not a Harlem marriage
+          │ [5] HOSTILES_RS: Chatting jinny mentioned
+          │ [6] plaxj_: I'll be a good husband for Sam
+          │ [7] vynsain: We should take a shot every time he says "only irl streamer in the middle east"
+          │ [8] Chato__: plaxj would be perfect for sam
+          │ [9] clockwork__ninja: he is famous
+          │ [10] vynsain: He's said it plenty
+          │ [11] Purgatorygamer758: Plax is 6’4
+          │ [12] Purgatorygamer758: But he’s skinny
+          │ [13] 310ajusshi: domo is 7 2
+          │ [14] Purgatorygamer758: I mean to say 6’2 or 4
+          │ [15] Purgatorygamer758: I can’t type
+          │ now: Chat is joking about a potential marriage between plaxj and Sam while discussing their heights.
+          │ threads: plaxj and Sam's relationship/height jokes [6, 8, 11, 12, 13, 14, 15]
+          │ live: plaxj and Sam's relationship/height jokes   (AI's own pick: none)
+          │ -> quiet: touchy topic (skinny) - staying out of it
+21:30:23  🎧 #scentlessoppa heard: 'Are you a singer? Yeah, yeah. Chicken is awesome as his chill. Chicken is very chill. Him and Chicken were arguing one time.'  [4.9s]
+21:30:27  👀 #scentlessoppa purgatorygamer758: Domo is really tall   (quiet: chat on one topic, but let it go)   [room: 50 lines, 10/min]
+21:30:27  👀 #scentlessoppa purgatorygamer758: It’s crazy   (quiet: no reason to jump in)   [room: 50 lines, 11/min]
+21:30:28  🎧 #scentlessoppa heard: "Chicken's a very funny guy, though. And he knows a lot about random shit. He knows a lot. He knows a lot. Yeah."  [4.4s]
+21:30:39  🎧 #scentlessoppa heard: '6 2 is 6 0. yeah i love gatoma is fucking strong i love kayaking'  [3.2s]
+21:30:46  🎧 #scentlessoppa heard: "And it's... Well, I'm more heavier. Yeah, you're a big guy. You work out and shit. You're a strong guy. I'"  [4.0s]
+21:30:52  👀 #scentlessoppa jay156384: Watches sub Hanna’s law mean   (quiet: no reason to jump in)   [room: 50 lines, 7/min]
+21:30:54  🎧 #scentlessoppa heard: "Yeah, it's loud. Yeah doma is crazy tall and the motherfucker doesn't play basketball it's crazy shout out to that you"  [5.9s]
+21:30:57  👀 #scentlessoppa purgatorygamer758: Domo I think is the same height as like Shaq   (quiet: chat on one topic, but let it go)   [room: 50 lines, 7/min]
+21:31:01  👀 #scentlessoppa plaxj_: XKawaiikaat is really tall   (quiet: chat on one topic, but let it go)   [room: 50 lines, 8/min]
+21:31:03  🎧 #scentlessoppa heard: "That's good. That was a... Yeah, that's almost right, Ty. He's like a foot. I feel super short next time."  [3.1s]
+21:31:05  👀 #scentlessoppa cm_nyc: jennie is running out of low energy she tired   (quiet: no reason to jump in)   [room: 50 lines, 8/min]
+21:31:08  🎧 #scentlessoppa heard: "I think it's a good job to actually do not celebrate all."  [2.1s]
+21:31:08  👀 #scentlessoppa 310ajusshi: nezst is tall   (quiet: no reason to jump in)   [room: 50 lines, 8/min]
+21:31:13  👀 #scentlessoppa purgatorygamer758: Domo also made me fell small too   (quiet: chat on one topic, but let it go)   [room: 50 lines, 8/min]
+21:31:14  🎧 #scentlessoppa heard: "In the dark, it's been told. Go where you get"  [2.0s]
+21:31:18  👀 #scentlessoppa purgatorygamer758: Nezst is not tall   (quiet: chat on one topic, but let it go)   [room: 50 lines, 8/min]
+21:31:21  👀 #scentlessoppa chato__: sam is rich   (quiet: no reason to jump in)   [room: 50 lines, 9/min]
+21:31:28  🎧 #scentlessoppa heard: "I have garlic at the shops. I wonder if I met, have you met, I don't know if I met Karen Gerson. No, like, garlic at the..."  [4.1s]
+21:31:34  🎧 #scentlessoppa heard: "And told me that they're their show. So right now, people that want me to spot them is Jenny, Selam Miguel, and maybe..."  [4.1s]
+21:31:35  🔎 #scentlessoppa read the room -> quiet: made something up (word check)
+          ┌ last 15:
+          │ [1] Purgatorygamer758: Plax is 6’4
+          │ [2] Purgatorygamer758: But he’s skinny
+          │ [3] 310ajusshi: domo is 7 2
+          │ [4] Purgatorygamer758: I mean to say 6’2 or 4
+          │ [5] Purgatorygamer758: I can’t type
+          │ [6] Purgatorygamer758: Domo is really tall
+          │ [7] Purgatorygamer758: It’s crazy
+          │ [8] jay156384: Watches sub Hanna’s law mean
+          │ [9] Purgatorygamer758: Domo I think is the same height as like Shaq
+          │ [10] plaxj_: XKawaiikaat is really tall
+          │ [11] cm_nyc: jennie is running out of low energy she tired
+          │ [12] 310ajusshi: nezst is tall
+          │ [13] Purgatorygamer758: Domo also made me fell small too
+          │ [14] Purgatorygamer758: Nezst is not tall
+          │ [15] Chato__: sam is rich
+          │ now: Chat is debating how tall the streamer Doma is, with one user claiming he's 7'2 and another saying he's around 6'4.
+          │ threads: Discussion on Doma's height [3, 4, 6, 9, 10, 12, 13, 14] · Random comments about other people and Hanna's Law [8, 11, 15]
+          │ live: Random comments about other people and Hanna's Law   (AI's own pick: none)
+          │ wrote: 'doma standing there like a damn tree' (sure 0.90)
+          │ wrote: "shaq's 6'9, bro" (sure 0.90)
+          │ -> quiet: made something up (word check)
+21:31:38  👀 #scentlessoppa purgatorygamer758: He’s average height   (quiet: no reason to jump in)   [room: 50 lines, 9/min]
+21:31:38  👀 #scentlessoppa blbeel: @310ajusshi the power of platform boots   (quiet: talking to someone else)   [room: 50 lines, 10/min]
+21:31:38  👀 #scentlessoppa 310ajusshi: @BLbeel nezstKEK   (quiet: talking to someone else)   [room: 50 lines, 11/min]
+21:31:38  👀 #scentlessoppa vynsain: Squat them?   (quiet: no reason to jump in)   [room: 50 lines, 12/min]
+21:31:39  🎧 #scentlessoppa heard: "You want squats? Squats from you? Okay. You could do it. You could put my hands. Yeah, they're all..."  [3.2s]
+21:31:44  👀 #scentlessoppa vynsain: Or curl them   (quiet: no reason to jump in)   [room: 50 lines, 13/min]
+21:31:44  👀 #scentlessoppa xmikey2020x: W @xcoldbeerx   (quiet: talking to someone else)   [room: 50 lines, 14/min]
+21:31:49  👀 #scentlessoppa 310ajusshi: good thing nezst is sleeping right now   (quiet: chat on one topic, but let it go)   [room: 50 lines, 14/min]
+21:31:51  🎧 #scentlessoppa heard: "Throw like kind of pizza mommy one's baseball there yeah he wants make sure yeah he should he should check it out for this"  [3.1s]
+21:31:52  👀 #scentlessoppa vynsain: Power clean lift   (quiet: no reason to jump in)   [room: 50 lines, 15/min]
+21:31:56  🎧 #scentlessoppa heard: "But let's go from both sides where they were wearing that yeah i know then the squat and the"  [2.6s]
+21:32:03  🎧 #scentlessoppa heard: "Colonel, not really that much of a difference because he doesn't literally lift them like a dumbbell, you know? No, I just promise. Yeah, you just use in the..."  [3.2s]
+21:32:14  🎧 #scentlessoppa heard: "Different position different grappling positions yeah power cleansers you think this is secret no it's not that way"  [2.2s]
+21:32:20  👀 #scentlessoppa purgatorygamer758: Does yoshi use dumb bells to deadlift   (quiet: no reason to jump in)   [room: 50 lines, 9/min]
+21:32:22  🎧 #scentlessoppa heard: "No, no, no. I mean, one turn, one, no, no. One turn, I'll probably cover her first week, though."  [3.6s]
+21:32:28  🎧 #scentlessoppa heard: 'Wait, wait, wait. Our overhead press, you guys. Oh, okay. Yeah, that sounds dangerous. Did he ever drop anybody?'  [4.0s]
+21:32:42  🎧 #scentlessoppa heard: "Uh him you got this swimming oh and you're swimming right yeah you can't flip fly yeah you can flip fly yeah you can flip fly yeah you can flip fly yeah you can flip" (dropped: repeats (lyrics?))  [5.9s]
