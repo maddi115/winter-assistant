@@ -50,7 +50,7 @@ def main():
     from graph_memory.graph_store import build_fresh
     graph, vecs, stats = build(store.rows, msg_vec, cabinet, config.private_topics, embedder,
                                config.persona_name, config.graph_replace_sim, config.graph_merge_sim,
-                               config.graph_core_min)
+                               config.graph_core_min, own_names=[config.persona_name] + list(config.owner_handles))
     meta = {"embedding_model": "" if args.no_embed else config.embedding_model,
             "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "stats": stats}
     build_fresh(out, graph, vecs, meta)

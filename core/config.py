@@ -67,7 +67,7 @@ class Config:
     graph_match_min: float = 0.6      # meaning match needed when the question's words aren't in the graph
     graph_min_support: int = 2        # said fewer times than this -> "weak"
     graph_max_hops: int = 4           # longest path when connecting two things
-    graph_replace_sim: float = 0.40   # how similar a newer fact must be to REPLACE an older one
+    graph_replace_sim: float = 0.50   # how similar a newer fact must be to REPLACE an older one
     graph_merge_sim: float = 0.92     # near-duplicate facts above this become one fact
     graph_core_min: float = 0.7       # salience needed to be a ★ core fact
 

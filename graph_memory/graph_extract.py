@@ -28,6 +28,24 @@ from transport.verdict import polarity
 PAST = re.compile(r"\b(used to|use to|no longer|not anymore|dont anymore|quit|stopped|back in the day|"
                   r"when i was)\b")
 MAX_TERMS = 12          # words linked per fact (the rest are noise in long messages)
+MAX_WORDS = 40          # longer than this = a paste (email, ad, copypasta), not something you said
+MENTION = re.compile(r"'?@\w+")
+# chat filler: real words, but never what a fact is ABOUT (they made junk links like "cuz" -> "cuz")
+FILLER = {
+    "cuz", "cause", "because", "becuz", "bc", "mostly", "made", "make", "making", "gonna", "ima", "imma", "wanna",
+    "gotta", "kinda", "sorta", "shit", "fuck", "fucking", "fuckin", "fucked", "lmao", "lmfao", "lmaoo", "lmaooo",
+    "bro", "bruh", "dude", "man", "yeah", "yea", "ok", "okay", "tho", "though", "btw", "idk", "dont", "didnt",
+    "cant", "wont", "thats", "its", "ive", "alot", "wtf", "omg", "haha", "hahaha", "xd", "xdd", "xddd", "ngl",
+    "tbh", "fr", "lowkey", "deadass", "damn", "hell", "god", "gosh", "holy", "ass", "guy", "guys", "people",
+    "today", "tonight", "tomorrow", "tommorow", "yesterday", "night", "morning", "right", "well", "even", "always",
+    "never", "every", "something", "anything", "everything", "nothing", "someone", "everyone", "feel", "felt",
+    "think", "thought", "said", "say", "saying", "look", "looking", "gotten", "getting", "came", "come", "went",
+    "doing", "done", "bad", "good", "great", "nice", "cool", "awesome", "best", "worst", "big", "little",
+    "eww", "ewww", "ew", "wow", "yo", "hey", "hi", "hello", "thank", "thanks", "pls", "please", "sure",
+    # change words: they say a fact CHANGED, they're never what it's about
+    "now", "new", "anymore", "switched", "switching", "switch", "instead", "nowaday", "nowadays", "longer",
+    "upgraded", "upgrade", "changed", "replaced", "moved", "ditched", "stopped", "quit", "finally",
+}
 
 
 def to_secs(ts: str, date: str = "") -> int:
@@ -53,10 +71,18 @@ def fact_key(terms: List[str], pol: int, past: bool) -> str:
     return f"{' '.join(sorted(set(terms)))}|{pol}|{int(past)}"
 
 
-def extract_messages(rows: List[Dict], private_topics=None) -> Dict:
+def fact_terms(text: str) -> List[str]:
+    """The words a fact is about: Winter's content_terms, minus @mentions and chat filler."""
+    return [t for t in content_terms(MENTION.sub(" ", text)) if t not in FILLER][:MAX_TERMS]
+
+
+def extract_messages(rows: List[Dict], private_topics=None, own_names=None) -> Dict:
     """rows: your evidence messages {id, text, ts, date, channel}.
+    own_names: your name/handles - a message that says your own name is someone else's text you pasted.
     Returns {"messages": [...], "facts": [...]} - facts still without links."""
     pat = classify.private_pattern(private_topics or [])
+    names = [n.lower() for n in (own_names or []) if n and n.strip()]
+    own = re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b", re.I) if names else None
     messages, groups = [], {}
     for r in rows:
         text = str(r.get("text", "")).strip()
@@ -64,7 +90,9 @@ def extract_messages(rows: List[Dict], private_topics=None) -> Dict:
             continue
         if text.endswith("?") or not is_about_me(text):     # same test as Winter's search
             continue
-        terms = content_terms(text)[:MAX_TERMS]
+        if len(text.split()) > MAX_WORDS or (own is not None and own.search(text)):
+            continue                                        # a paste / someone else's words
+        terms = fact_terms(text)
         if not terms:
             continue
         secs = to_secs(str(r.get("ts", "") or ""), str(r.get("date", "") or ""))
@@ -118,7 +146,7 @@ def extract_cabinet(path: str, private_topics=None) -> List[Dict]:
                 items.append((r["fact"], float(r.get("stasis", 0)), int(r.get("mentions", 1) or 1),
                               int(r.get("days", 1) or 1), bool(r.get("old")), "cabinet"))
         for text, st, mentions, days, old, src in items:
-            terms = content_terms(text)[:MAX_TERMS]
+            terms = fact_terms(text)
             out.append({
                 "text": text, "source": src, "terms": terms, "topic": topic, "polarity": polarity(text),
                 "past": old, "said_at": -1, "last_said": -1, "valid_from": -1,

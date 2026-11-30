@@ -144,7 +144,7 @@ class GraphWalker:
         want = set(strong_present) | set(topics) or set(present)
         cands = []
         for i in np.argsort(-scores):
-            if scores[i] <= 0 or len(cands) >= 12:
+            if scores[i] <= 0 or len(cands) >= 30:
                 break
             f = self.facts[i]
             touched = self.fact_things.get(f["id"], set())
@@ -166,10 +166,12 @@ class GraphWalker:
                     x in self.thing_at for x in p["strong"][:2]) else []
                 hop("connect A-B", bool(path), " → ".join(path) if path else "no path")
                 out["path"] = path
+                out["path_only"] = True
                 if not path:
                     out["reason"] = f"nothing links {p['strong'][0]} and {p['strong'][1]}"
                     return out
         self._want = want
+        self._strong = set(strong_present) | set(topics)
         chosen = self._pick(p["type"], cands, hop)
         if chosen is None:
             out["reason"] = out["reason"] or "only old facts, nothing still true"
@@ -201,6 +203,13 @@ class GraphWalker:
             out["reason"] = "" if out["verdict"] == "ok" else "no older version found, this is the only one"
         elif missing:
             out["verdict"], out["reason"] = "weak", "no link for " + ", ".join(missing)
+        elif out.get("path_only"):
+            mid = [x for x in out["path"][1:-1] if not x.startswith("fact#")]
+            out["verdict"], out["reason"] = "weak", (f"{p['strong'][0]} and {p['strong'][1]} only connect through "
+                                                     + (", ".join(mid) or "other facts"))
+        elif set(p["strong"]) - set(fact.get("touched", [])) - set(missing) and p["type"] != "related":
+            out["verdict"] = "weak"
+            out["reason"] = "doesn't mention " + ", ".join(sorted(set(p["strong"]) - set(fact.get("touched", []))))
         elif not ch["support"]:
             out["verdict"], out["reason"] = "weak", f"said only {fact['support']}x"
         else:
@@ -212,7 +221,10 @@ class GraphWalker:
         return bool(self.fact_things.get(f["id"], set()) & self._want)
 
     def _rank(self, c) -> float:
-        return c["score"] * (0.5 + 0.5 * c["salience"])
+        """Spread score, boosted by how many of the question's words the fact covers, then salience."""
+        want = getattr(self, "_strong", set()) or self._want
+        cover = len(set(c.get("touched", [])) & want) / max(1, len(want))
+        return c["score"] * (0.25 + 0.75 * cover) * (0.5 + 0.5 * c["salience"])
 
     def _pick(self, kind: str, cands: List[Dict], hop):
         """Returns (fact, how) or None."""
@@ -236,7 +248,8 @@ class GraphWalker:
             newer = [n for n in versions if n["valid_to"] == -1]
             if newer:
                 n = self.facts[self.fact_at[newer[-1]["id"]]]
-                seen.setdefault(n["id"], dict(n, score=c["score"], touched=c["touched"], via=c["id"]))
+                seen.setdefault(n["id"], dict(n, score=c["score"], via=c["id"],
+                                              touched=sorted(self.fact_things.get(n["id"], set()) & self._want)))
             elif not versions and not c["past"]:
                 seen.setdefault(c["id"], c)       # replaced, but about something else: still true for this
         best = sorted(seen.values(), key=self._rank, reverse=True)

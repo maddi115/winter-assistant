@@ -49,7 +49,7 @@ in violet → cyan, so you can compare it with the other results.
 | `graph_match_min` | 0.6 | meaning match needed when the question's words aren't in the graph |
 | `graph_min_support` | 2 | said fewer times → "weak" |
 | `graph_max_hops` | 4 | longest path when connecting two things |
-| `graph_replace_sim` | 0.40 | how similar a newer fact must be to replace an older one |
+| `graph_replace_sim` | 0.50 | how similar a newer fact must be to replace an older one |
 | `graph_merge_sim` | 0.92 | near-duplicates above this merge into one fact |
 | `graph_core_min` | 0.7 | salience needed for ★ core |
 

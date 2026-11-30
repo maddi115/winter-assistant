@@ -3,9 +3,12 @@
   merge        near-duplicate facts (vector similarity >= merge_sim, same polarity) -> one fact, support added up
   REPLACES     a newer fact replaces an older one about the same thing, when the newer one says it changed:
                "switched", "now", "new", "anymore", "these days", "upgraded", "instead"...
-               (an opposite feeling with no change word is a CONTRADICTS, not a REPLACES)
+               The change word must sit NEAR the shared thing ("switched to the a7iv camera",
+               "hate sushi now"), the two facts must mean nearly the same (vectors >= replace_sim),
+               and one new fact replaces at most MAX_REPLACED old ones.
                The old fact is NEVER deleted: it gets valid_to = when the new one was said.
-  CONTRADICTS  same thing, opposite feeling (polarity), and nothing says it changed
+  CONTRADICTS  opposite feelings pointed AT the same thing ("i love sushi" / "i hate sushi"),
+               nothing says it changed, and the facts mean nearly the same
   salience     how central a fact is to you: said often + said over many days (+ cabinet stasis)
                core = salience >= core_min and still true
 """
@@ -16,6 +19,11 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
+from retrieval.gradient import stem, tokenize
+from transport.verdict import polarity_about
+
+MAX_REPLACED = 2      # one new fact can replace at most this many old ones
+NEAR = 4              # change word must be within this many words of the shared thing
 CHANGE = re.compile(r"\b(switched|switching|switch to|now|new|anymore|no longer|these days|nowadays|"
                     r"upgraded|upgrade|changed|instead|replaced|got rid of|moved to|moved on|ditched|"
                     r"not anymore|stopped|quit|finally got)\b")
@@ -92,7 +100,20 @@ def merge_duplicates(facts: List[Dict], vecs: Optional[np.ndarray], merge_sim: f
     return merged, np.stack(mvecs).astype(np.float32)
 
 
-def find_links(facts: List[Dict], vecs: Optional[np.ndarray], things: Dict, replace_sim: float = 0.40,
+def cue_near(text: str, shared) -> Optional[str]:
+    """The change word, only if it's within NEAR words of a shared thing."""
+    low = text.lower().replace("'", "")
+    toks = tokenize(low)
+    st = [stem(t) for t in toks]
+    spots = [i for i, t in enumerate(st) if t in shared]
+    for m in CHANGE.finditer(low):
+        at = len(tokenize(low[:m.start()]))
+        if any(abs(at - i) <= NEAR for i in spots):
+            return m.group(0)
+    return None
+
+
+def find_links(facts: List[Dict], vecs: Optional[np.ndarray], things: Dict, replace_sim: float = 0.50,
                window: int = 30):
     """Returns (replaces, contradicts) as lists of (newer_idx, older_idx, reason).
     Facts are only compared when they share a word (Thing), and only with the `window`
@@ -119,22 +140,29 @@ def find_links(facts: List[Dict], vecs: Optional[np.ndarray], things: Dict, repl
             continue                                     # need two different known times
         old, new = (i, j) if a["said_at"] < b["said_at"] else (j, i)
         fo, fn = facts[old], facts[new]
-        sim = float(vecs[i] @ vecs[j]) if use_vec else 1.0
+        sim = float(vecs[i] @ vecs[j]) if use_vec else 0.1 * len(shared)   # no vectors: more shared words = closer
         if use_vec and sim < replace_sim:
             continue
-        cue = CHANGE.search(fn["text"].lower().replace("'", ""))
-        flip = fo["polarity"] * fn["polarity"] == -1
         about = ", ".join(sorted(shared))
+        cue = cue_near(fn["text"], set(shared))
         if cue:
-            replaces.append((new, old, f"'{cue.group(0)}' · same {about}"))
-        elif flip:
-            contradicts.append((new, old, f"opposite feeling · same {about}"))
-    # keep only the closest replacement per old fact (newest wins)
+            replaces.append((new, old, f"'{cue}' · same {about}", sim))
+            continue
+        po, pn = polarity_about(fo["text"], shared), polarity_about(fn["text"], shared)
+        if po * pn == -1:
+            contradicts.append((new, old, f"opposite feeling about {about}"))
+    # each old fact: only its newest replacement. each new fact: only its MAX_REPLACED closest old ones
     best = {}
-    for new, old, why in replaces:
+    for new, old, why, sim in replaces:
         if old not in best or facts[new]["said_at"] > facts[best[old][0]]["said_at"]:
-            best[old] = (new, why)
-    replaces = [(new, old, why) for old, (new, why) in best.items()]
+            best[old] = (new, why, sim)
+    per_new = defaultdict(list)
+    for old, (new, why, sim) in best.items():
+        per_new[new].append((sim, old, why))
+    replaces = []
+    for new, olds in per_new.items():
+        for sim, old, why in sorted(olds, reverse=True)[:MAX_REPLACED]:
+            replaces.append((new, old, why))
     return replaces, contradicts
 
 
@@ -160,13 +188,13 @@ def salience(facts: List[Dict], core_min: float = 0.7):
 
 # ---------------------------------------------------------------- everything together
 def build(rows: List[Dict], msg_vec: Dict[int, np.ndarray] = None, cabinet_path: str = "",
-          private_topics=None, embedder=None, persona: str = "me", replace_sim: float = 0.40,
-          merge_sim: float = 0.92, core_min: float = 0.7):
+          private_topics=None, embedder=None, persona: str = "me", replace_sim: float = 0.50,
+          merge_sim: float = 0.92, core_min: float = 0.7, own_names=None):
     """rows (your evidence) + cabinet -> (graph dict for GraphStore.write, fact vectors, stats)."""
     from graph_memory.graph_extract import extract_messages, extract_cabinet, things_for, idf
 
     msg_vec = msg_vec or {}
-    got = extract_messages(rows, private_topics)
+    got = extract_messages(rows, private_topics, own_names)
     facts = got["facts"] + extract_cabinet(cabinet_path, private_topics)
     vecs = fact_vectors(facts, msg_vec, embedder) if (msg_vec or embedder is not None) else None
     facts, vecs = merge_duplicates(facts, vecs, merge_sim)

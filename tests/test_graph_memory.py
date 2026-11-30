@@ -46,6 +46,13 @@ ROWS = [
     msg(13, "i drink matcha every morning", "11-01"),
     msg(14, "i drink matcha every morning lol", "11-08"),
     msg(15, "i drink matcha every morning", "11-15"),
+    # noise from real chats: none of these may become facts or links
+    msg(16, "good morning viewer1 we got your application and will call you", "11-16"),  # pasted, says my name
+    msg(17, "we " + "blah " * 45, "11-17"),                                               # a long paste
+    msg(18, "my daddy made chicken wings", "06-01"),
+    msg(19, "cuz if i do pig out now its mostly home made foods", "09-03"),           # "now" far from anything shared
+    msg(20, "i fucking love this guy already wtf", "07-01"),
+    msg(21, "eww wtf dont do that", "07-02"),
 ]
 PRIVATE = ["therapist", "therapy"]
 
@@ -75,8 +82,9 @@ class FakeEmbedder:
 def make(tmp, cabinet="", vectors=False):
     emb = FakeEmbedder() if vectors else None
     msg_vec = {r["id"]: emb._vec(r["text"]) for r in ROWS} if vectors else None
+    # the fake embedder only counts shared words, so it scores paraphrases lower than Qwen3 does
     graph, vecs, stats = build(ROWS, msg_vec, cabinet_path=cabinet, private_topics=PRIVATE, embedder=emb,
-                               persona="viewer1")
+                               persona="viewer1", own_names=["viewer1"], replace_sim=0.3 if vectors else 0.5)
     path = os.path.join(tmp, "winter.lbdb")
     build_fresh(path, graph, vecs, {"embedding_model": "fake" if vectors else "", "stats": stats})
     return path, stats
@@ -95,7 +103,7 @@ def main():
     print("\nbuild")
     path, stats = make(tmp, cab)
     check("graph file written", os.path.exists(path), os.listdir(tmp))
-    check("questions / private / not-about-me are skipped", stats["messages_used"] == 12, stats)
+    check("questions / private / not-about-me / pastes are skipped", stats["messages_used"] == 15, stats)
     check("REPLACES found (camera, sushi)", stats["replaces"] == 2, stats)
     check("CONTRADICTS found (pineapple pizza)", stats["contradicts"] == 1, stats)
     check("cabinet facts read, _unsure skipped", stats["cabinet_facts"] == 2, stats)
@@ -105,6 +113,10 @@ def main():
     texts = [f["text"] for f in g.walker.facts]
     check("private message never in graph", not any("therapist" in t for t in texts))
     check("same thing said twice = one fact", sum("a7iii" in t for t in texts) == 1, texts)
+    check("message with my own name (a paste) skipped", not any("application" in t for t in texts))
+    check("long paste skipped", not any("blah" in t for t in texts))
+    things = {t["id"] for t in g.walker.things}
+    check("chat filler is never a Thing", not ({"cuz", "made", "fucking", "wtf"} & things), things)
     matcha = next(f for f in g.walker.facts if "matcha" in f["text"])
     check("support counts repeats", matcha["support"] == 3, matcha)
 
@@ -128,6 +140,9 @@ def main():
 
     r = g.answer("do you like pineapple pizza?")
     check("conflict flagged", r["verdict"] == "conflict", (r["verdict"], r["reason"]))
+
+    r = g.answer("do you like camera bags?")
+    check("decoy: camera bags is not ok", r["verdict"] in ("weak", "idk"), (r["verdict"], r["reason"]))
 
     r = g.answer("do you skydive?")
     check("unanswerable -> idk", r["verdict"] == "idk" and "skydive" in r["reason"], (r["verdict"], r["reason"]))
