@@ -103,6 +103,8 @@ class TerminalUI:
             print(f"   {blue_dither(' blue dither ')} = graph memory (your exact words, no AI)")
         except Exception:
             pass
+        print(f"   {colors.dim('🔍')} = how the green answer was found (already inside it): embeddings → "
+              f"vector search + gradient search → probability stasis gate → route")
         print("="*60)
         print("\nCommands: history | search <query> | quit\n")
 
