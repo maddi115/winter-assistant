@@ -1,9 +1,10 @@
-"""Step 3: what kind of question is this, and what hops does it need? Rules only.
+"""Step 3: what kind of question is this? Rules only.
+The type never hides evidence - it only decides the ORDER things are stacked in:
 
-  current   "what camera do you use?"           -> latest true fact
-  history   "what camera did you use before?"   -> walk REPLACES back to the older fact
-  yes_no    "do you like sushi?"                -> latest fact + its feeling (polarity)
-  related   "what do you shoot the coliseum games with?" (2+ things joined) -> facts linking both, or a path
+  current   "what camera do you use?"           -> newest first
+  history   "what camera did you use before?"   -> oldest first
+  yes_no    "do you like sushi?"                -> newest first, feelings labelled
+  related   "what do you shoot the games with?" (2+ things joined) -> facts covering both first
 
 Anchors = the question's real words (same content_terms Winter's searches use).
 Weak anchors ("use", "main", "still"...) help find facts but don't count as missing when absent.
@@ -21,12 +22,8 @@ WEAK = {"use", "using", "used", "usual", "usually", "main", "current", "currentl
         "still", "anymore", "before", "previously", "ago", "last", "year", "right", "fan", "play", "playing",
         "rn", "these", "day", "days", "nowaday", "time", "doe", "does", "whats", "what", "thing", "been"}
 
-HOPS = {
-    "current": ["find things", "spread", "latest version", "proof"],
-    "yes_no": ["find things", "spread", "latest version", "proof"],
-    "history": ["find things", "spread", "older version", "proof"],
-    "related": ["find thing A", "find thing B", "connect A-B", "proof"],
-}
+HOPS = ["find things", "spread", "stack", "proof"]
+NEWEST = re.compile(r"\b(new|newest|latest|current|currently|now|these days)\b")
 
 
 def plan(question: str) -> Dict:
@@ -42,4 +39,5 @@ def plan(question: str) -> Dict:
         kind = "yes_no"
     else:
         kind = "current"
-    return {"type": kind, "anchors": anchors, "strong": strong, "hops": list(HOPS[kind])}
+    return {"type": kind, "anchors": anchors, "strong": strong, "hops": list(HOPS),
+            "newest": bool(NEWEST.search(low)), "words": low.split()}

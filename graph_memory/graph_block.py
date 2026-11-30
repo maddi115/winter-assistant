@@ -1,7 +1,9 @@
 """GraphMemory: Winter's 5th result, shown under the answer (and the cabinet block).
 
 Display only: nothing here changes Winter's answer or gets saved to chat history.
-Colors: violet -> cyan. ✓/✗ for every hop, so you can see exactly where a chain broke.
+The block STACKS evidence - every piece is numbered, with labels saying how it relates
+to the others (said later than [2], same session as [1], viewer1 said...). Nothing is hidden.
+Colors: violet -> cyan for your words, dim for viewers'. ✓/✗ for every hop.
 
 Try it:   python graph_memory/graph_block.py "what camera do you use?"
 """
@@ -12,7 +14,6 @@ from typing import Dict
 
 COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 VIOLET, CYAN = (170, 80, 255), (0, 230, 255)
-VERDICT_ICON = {"ok": "✓", "weak": "~", "conflict": "⚡", "past": "⌛", "idk": "✗"}
 
 
 def violet_cyan(text: str) -> str:
@@ -42,7 +43,7 @@ def day(secs) -> str:
 
 class GraphMemory:
     def __init__(self, path: str, embedder=None, model_name: str = "", match_min: float = 0.6,
-                 min_support: int = 2, max_hops: int = 4):
+                 min_support: int = 2, max_hops: int = 4, stack: int = 6):
         from graph_memory.graph_store import GraphStore
         from graph_memory.graph_walk import GraphWalker
         self.path = os.path.expanduser(path or "")
@@ -50,13 +51,12 @@ class GraphMemory:
         if not self.path or not os.path.exists(self.path):
             return
         self.store = GraphStore(self.path, read_only=True)
-        self.walker = GraphWalker(self.store, embedder, model_name, match_min, min_support, max_hops)
+        self.walker = GraphWalker(self.store, embedder, model_name, match_min, min_support, max_hops, stack)
 
     @classmethod
     def from_config(cls, config, embedder=None):
         return cls(getattr(config, "graph_path", ""), embedder, getattr(config, "embedding_model", ""),
-                   getattr(config, "graph_match_min", 0.6), getattr(config, "graph_min_support", 2),
-                   getattr(config, "graph_max_hops", 4))
+                   getattr(config, "graph_match_min", 0.6), stack=getattr(config, "graph_stack", 6))
 
     @property
     def ready(self) -> bool:
@@ -71,6 +71,10 @@ class GraphMemory:
     def answer(self, question: str) -> Dict:
         return self.walker.walk(question) if self.ready else {}
 
+    def evidence(self, question: str):
+        """Just the stacked pieces (numbered, labelled) - ready to hand to something else later."""
+        return self.answer(question).get("evidence", [])
+
     def block(self, question: str) -> str:
         """The graph block under Winter's answer ("" if there's no graph)."""
         if not self.ready:
@@ -81,32 +85,34 @@ class GraphMemory:
             return f"\n🕸️  {dim('graph · error: ' + str(e))}"
 
 
+def session_name(sid) -> str:
+    """'helgascreator:2025-07-17:3' -> 'helgascreator · 2025-07-17'"""
+    if not sid:
+        return ""
+    parts = str(sid).split(":")
+    return " · ".join(parts[:2]) if len(parts) >= 2 else str(sid)
+
+
 def render(r: Dict) -> str:
-    p = r["plan"]
-    hops_ok = sum(h["ok"] for h in r["hops"])
-    head = f"graph · {p['type']} · {VERDICT_ICON.get(r['verdict'], '?')} {r['verdict']}"
-    head += f" · hops {hops_ok}/{len(r['hops'])}"
-    if r["reason"]:
+    ev = r.get("evidence", [])
+    head = "graph · " + (f"{len(ev)} pieces" if ev else "✗ nothing")
+    sessions = {e["session"] for e in ev if e.get("session")}
+    if sessions:
+        head += f" · {len(sessions)} session{'s' if len(sessions) > 1 else ''}"
+    if r.get("words"):
+        head += " · " + " ".join(f"{w} {'✓' if ok else '✗'}" for w, ok in r["words"])
+    if r.get("reason"):
         head += f" · {r['reason']}"
     lines = [f"\n🕸️  {dim(head)}"]
-    f = r.get("fact")
-    if f:
-        core = " · ★ core" if f.get("core") else ""
-        when = f"{day(f['said_at'])}" if f["said_at"] >= 0 else f["source"]
-        meta = f"#{f['id']} · said {f['support']}x · {when} · salience {f['salience']:.2f}{core}"
-        lines.append(f"   {violet_cyan(' ' + f['text'] + ' ')}  {dim(meta)}")
-        for o in r.get("older", [])[:2]:
-            lines.append(f"   {dim('↳ replaced: ' + o['text'] + ' (' + day(o['said_at']) + ')')}")
-        for n in r.get("newer", [])[-1:]:
-            lines.append(f"   {dim('↳ later replaced by: ' + n['text'] + ' (' + day(n['said_at']) + ')')}")
-        for c in r.get("conflicts", [])[:2]:
-            lines.append(f"   {dim('⚡ also said: ' + c['text'] + ' (' + day(c['said_at']) + ')')}")
-        for a in r.get("also", [])[:1]:
-            lines.append(f"   {dim('+ also: ' + a['text'])}")
-        for m in r.get("proof", [])[:1]:
-            lines.append(f"   {dim('proof: msg #' + str(m['id']) + ' · ' + (m['channel'] or '-') + ' · ' + day(m['said_at']))}")
-    if r.get("path"):
-        lines.append(f"   {dim('path: ' + ' → '.join(r['path']))}")
+    for e in ev:
+        when = day(e["said_at"]) if e["said_at"] >= 0 else e["source"]
+        where = str(e.get("session") or "").split(":")[0]          # the channel (the date is already shown)
+        meta = " · ".join([when] + ([where] if where and e["kind"] == "fact" else []) + e["labels"])
+        if e["kind"] == "fact":
+            text = violet_cyan(" " + e["text"] + " ")
+        else:
+            text = dim(f" {e['who']}: {e['text']} ")
+        lines.append(f"   [{e['n']}]{text}  {dim(meta)}")
     lines.append("   " + dim("  ".join(("✓ " if h["ok"] else "✗ ") + h["name"] for h in r["hops"])))
     return "\n".join(lines)
 

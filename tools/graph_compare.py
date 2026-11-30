@@ -71,19 +71,20 @@ def main():
     for q in qs:
         shown = "".join(adapter.chat(q)).split("\n\n⏱️")[0]
         g = graph.answer(q)
-        verdicts[g.get("verdict", "-")] += 1
-        table.append((q, adapter.last_route or "-", "yes" if "🗄️" in shown else "-", g.get("verdict", "-"),
-                      (g.get("fact") or {}).get("text", g.get("reason", ""))))
+        ev = g.get("evidence", [])
+        verdicts["found" if ev else "nothing"] += 1
+        table.append((q, adapter.last_route or "-", "yes" if "🗄️" in shown else "-",
+                      f"{len(ev)} pieces" if ev else "nothing", ev[0]["text"] if ev else g.get("reason", "")))
         block = f"\n{'─' * 70}\n❓ {q}\n🤖 {shown}"
         print(block)
         plain.append(colors.strip(block))
 
     w = max(len(t[0]) for t in table)
-    lines = ["", "=" * 70, f"{'question':<{min(w, 45)}}  winter route   cabinet  graph     graph says", "-" * 70]
+    lines = ["", "=" * 70, f"{'question':<{min(w, 45)}}  winter route   cabinet  graph       graph [1]", "-" * 70]
     for q, route, cab, verdict, said in table:
-        lines.append(f"{q[:45]:<{min(w, 45)}}  {route:<13}  {cab:<7}  {verdict:<8}  {said[:50]}")
+        lines.append(f"{q[:45]:<{min(w, 45)}}  {route:<13}  {cab:<7}  {verdict:<10}  {said[:50]}")
     lines.append("-" * 70)
-    lines.append("graph verdicts: " + ", ".join(f"{k} {v}" for k, v in verdicts.most_common()))
+    lines.append("graph: " + ", ".join(f"{k} {v}" for k, v in verdicts.most_common()))
     print("\n".join(lines) + "\n")
     plain += lines
     if args.out:

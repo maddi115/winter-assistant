@@ -65,11 +65,13 @@ class Config:
     # graph memory (5th result): see graph_memory/ and docs/GRAPH_MEMORY.md
     graph_path: str = "graph_db/winter.lbdb"
     graph_match_min: float = 0.6      # meaning match needed when the question's words aren't in the graph
-    graph_min_support: int = 2        # said fewer times than this -> "weak"
-    graph_max_hops: int = 4           # longest path when connecting two things
-    graph_replace_sim: float = 0.50   # how similar a newer fact must be to REPLACE an older one
+    graph_stack: int = 6              # how many pieces of evidence the graph block stacks
+    graph_later_sim: float = 0.50     # how similar two facts must be for a SAID_LATER label (change word)
     graph_merge_sim: float = 0.92     # near-duplicate facts above this become one fact
     graph_core_min: float = 0.7       # salience needed to be a ★ core fact
+    graph_session_gap_min: int = 30   # chat quiet this long (minutes) = a new session
+    graph_context_sec: int = 300      # viewers' messages kept when within this many seconds of yours
+    graph_reply_sec: int = 180        # your message within this many seconds of a viewer's = a reply
 
     @classmethod
     def load(cls, config_path: str = "config.json"):

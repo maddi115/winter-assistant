@@ -1,4 +1,7 @@
-"""Step 1: your messages (+ localjev's cabinet) -> Facts and Things. Rules only, no LLM.
+"""Step 1: chat (+ localjev's cabinet) -> Messages, Sessions, People, Facts, Things. Rules only, no LLM.
+
+Episodes: every non-private message (yours, and viewers' near yours) with its session.
+Facts: things YOU said about yourself (below), with slots, typed links and moment/lasting.
 
 A message becomes a Fact when it's something you said about yourself:
   - first person ("i", "my", "we") or a "fav ..." / "ew ..." line   (same test as Winter's search)
@@ -11,6 +14,7 @@ becomes ONE fact with support 2, not two facts.
 
 Things = the words a fact is about (stemmed: games -> game), plus cabinet drawers as topics.
 """
+import bisect
 import glob
 import json
 import math
@@ -20,7 +24,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Dict, List
 
-from retrieval.gradient import content_terms, tokenize
+from retrieval.gradient import STOP_WORDS, content_terms, stem, tokenize
 from retrieval.evidence_search import FIRST_PERSON, REACTION, FAVORITE
 from transport import classify
 from transport.verdict import polarity
@@ -71,13 +75,107 @@ def fact_key(terms: List[str], pol: int, past: bool) -> str:
     return f"{' '.join(sorted(set(terms)))}|{pol}|{int(past)}"
 
 
+# ---------------------------------------------------------------- slots, typed links, moments
+# words that name a slot when they end a "i got a new ..." phrase
+SLOT_NOUNS = {
+    "camera", "cam", "phone", "car", "bike", "bicycle", "job", "pc", "laptop", "computer", "lens", "mic",
+    "keyboard", "mouse", "headset", "headphones", "monitor", "tv", "console", "dog", "cat", "apartment",
+    "place", "house", "room", "shoes", "jacket", "watch", "glasses", "setup", "gpu", "drone", "tripod",
+    "game", "channel", "account", "name", "username", "car", "truck", "gym", "school", "class",
+}
+ARTICLES = {"a", "an", "the", "my", "some", "this", "that", "these", "those", "me", "myself", "his", "her"}
+CLAUSE_END = re.compile(r"\b(and|but|with|for|because|cuz|cause|bc|lol|lmao|lmfao|when|while|so|tho|though|if|"
+                        r"that|which|since|or|rn|right now|today|tonight|now|again|too|also|btw|ngl|tbh|fr)\b")
+SINGLE = "single"     # one value at a time (camera, phone, job): a new value is SAID_LATER than the old
+MULTI = "multi"       # many at once (play, drink, watch): values just stack
+SLOT_PATTERNS = [
+    (re.compile(r"\bmy (?:main |new |current |fav |fave |favorite |favourite |daily |go to |only )?"
+                r"(?P<slot>[a-z0-9]+) (?:is|was|=)(?: now| currently| still| prob| probably)? (?P<value>.+)"), SINGLE),
+    (re.compile(r"\bi (?:switched|switching|moved|upgraded|changed)(?: my (?P<slot>[a-z0-9]+))?(?: over)? to "
+                r"(?P<value>.+)"), SINGLE),
+    (re.compile(r"\bi (?:just |finally )?(?:got|bought|copped|picked up|ordered) (?:me |myself )?(?P<value>.+)"), SINGLE),
+    (re.compile(r"\bi (?:always |usually |mostly |only |still |really |mainly |just )?"
+                r"(?P<verb>use|main|play|drink|eat|watch|work at|work for|work as|live in|shoot with|stream on|"
+                r"listen to|ride|drive) (?P<value>.+)"), MULTI),
+]
+REL_PATTERNS = [
+    ("shot_with", re.compile(r"\b(?:shot|shoot|shooting|filmed|film|filming|recorded|record|recording|took)\b "
+                             r"(?P<a>[a-z0-9 ]{1,40}?) (?:with|on) (?:my |the |a |an )?(?P<b>[a-z0-9 ]{2,30})")),
+    ("from", re.compile(r"\b(?P<a>photos?|pics?|pictures?|videos?|vids?|clips?|footage|shots)\b (?:from|of|at) "
+                        r"(?:the |my |that |this |last )?(?P<b>[a-z0-9 ]{2,30})")),
+    ("used_for", re.compile(r"\bi (?:use|used) (?:my |the |a )?(?P<a>[a-z0-9 ]{2,25}?) for (?:the |my |a )?"
+                            r"(?P<b>[a-z0-9 ]{2,30})")),
+    ("at", re.compile(r"\bi (?:was|went|am|im|go|be|work|worked|shot|shoot) (?:at|to) (?:the )?(?P<b>[a-z0-9 ]{2,30})")),
+]
+MOMENT = re.compile(r"\b(right now|rn|atm|at the moment|today|tonight|this morning|this afternoon|currently|"
+                    r"just now|real quick|at this moment)\b")
+PROGRESSIVE = re.compile(r"\b(?:im|i am)\s+(?:\w+\s+)?\w+ing\b")
+HABIT = re.compile(r"\b(always|every|usually|daily|everyday|all the time|often|mostly|never|whenever|each)\b")
+
+
+def norm_text(text: str) -> str:
+    return re.sub(r"\s+", " ", MENTION.sub(" ", text.lower().replace("'", "").replace("’", ""))).strip()
+
+
+def clean_phrase(phrase: str, max_words: int = 4) -> str:
+    """'the a7iv for the coliseum games lol' -> 'a7iv'"""
+    phrase = re.split(r"[.,!?;:()\[\]\"]", phrase)[0]
+    m = CLAUSE_END.search(phrase)
+    if m:
+        phrase = phrase[:m.start()]
+    toks = [t for t in re.findall(r"[a-z0-9]+", phrase)]
+    while toks and toks[0] in ARTICLES:
+        toks = toks[1:]
+    toks = [t for t in toks if t not in FILLER][:max_words]
+    return " ".join(toks)
+
+
+def find_slot(low: str):
+    """-> (slot, value, kind) or None. Pure patterns."""
+    for pat, kind in SLOT_PATTERNS:
+        m = pat.search(low)
+        if not m:
+            continue
+        value = clean_phrase(m.group("value"))
+        slot = (m.groupdict().get("slot") or m.groupdict().get("verb") or "").replace(" ", "_")
+        toks = value.split()
+        if not slot:                                  # "i got a new camera" / "i got the a7iv camera"
+            nouns = [t for t in toks if stem(t) in SLOT_NOUNS or t in SLOT_NOUNS]
+            if not nouns:
+                continue
+            slot = nouns[-1]
+            toks = [t for t in toks if t != slot and t != "new"]
+            value = " ".join(toks) or "(new)"
+        if not value or not [t for t in value.split() if t not in STOP_WORDS and t not in FILLER] and value != "(new)":
+            continue
+        return stem(slot), value, kind
+    return None
+
+
+def find_rels(low: str) -> List[tuple]:
+    """-> [(kind, a_terms, b_terms)]. 'at' links from 'me'."""
+    out = []
+    for kind, pat in REL_PATTERNS:
+        for m in pat.finditer(low):
+            a = ["me"] if kind == "at" else fact_terms(clean_phrase(m.group("a")))[:2]
+            b = fact_terms(clean_phrase(m.group("b")))[:2]
+            if a and b:
+                out.append((kind, a, b))
+    return out
+
+
+def is_moment(low: str) -> bool:
+    """'im eating right now' = a moment. 'i always eat...' / 'i love X' = lasting."""
+    return bool(MOMENT.search(low) or PROGRESSIVE.search(low)) and not HABIT.search(low)
+
+
 def fact_terms(text: str) -> List[str]:
     """The words a fact is about: Winter's content_terms, minus @mentions and chat filler."""
     return [t for t in content_terms(MENTION.sub(" ", text)) if t not in FILLER][:MAX_TERMS]
 
 
 def extract_messages(rows: List[Dict], private_topics=None, own_names=None) -> Dict:
-    """rows: your evidence messages {id, text, ts, date, channel}.
+    """rows: YOUR evidence messages {id, text, ts, date, channel}.
     own_names: your name/handles - a message that says your own name is someone else's text you pasted.
     Returns {"messages": [...], "facts": [...]} - facts still without links."""
     pat = classify.private_pattern(private_topics or [])
@@ -98,26 +196,109 @@ def extract_messages(rows: List[Dict], private_topics=None, own_names=None) -> D
         secs = to_secs(str(r.get("ts", "") or ""), str(r.get("date", "") or ""))
         msg = {"id": int(r["id"]), "text": text, "channel": str(r.get("channel", "") or ""), "said_at": secs}
         messages.append(msg)
-        low = text.lower().replace("'", "")
+        low = norm_text(text)
         pol, past = polarity(text), bool(PAST.search(low))
-        key = fact_key(terms, pol, past)
-        g = groups.setdefault(key, {"terms": terms, "polarity": pol, "past": past, "msgs": []})
+        slot = find_slot(low)
+        key = fact_key(terms, pol, past) + (f"|{slot[0]}={slot[1]}" if slot else "")
+        g = groups.setdefault(key, {"terms": terms, "polarity": pol, "past": past, "slot": slot, "msgs": [],
+                                    "rels": [], "moment": True})
         g["msgs"].append(msg)
+        g["rels"] += find_rels(low)
+        g["moment"] = g["moment"] and is_moment(low)        # one lasting way of saying it is enough
 
     facts = []
     for g in groups.values():
         msgs = sorted(g["msgs"], key=lambda m: m["said_at"])
         known = [m["said_at"] for m in msgs if m["said_at"] >= 0]
-        first = min(known) if known else -1
-        last = max(known) if known else -1
+        slot = g["slot"]
         days = len({k // 86400 for k in known})
         facts.append({
             "text": msgs[-1]["text"], "source": "chat", "terms": g["terms"], "polarity": g["polarity"],
-            "past": g["past"], "said_at": first, "last_said": last, "valid_from": first,
-            "valid_to": first if g["past"] else -1,       # "i used to..." stopped being true
+            "past": g["past"], "said_at": min(known) if known else -1, "last_said": max(known) if known else -1,
+            "slot": slot[0] if slot else "", "value": slot[1] if slot else "", "slot_kind": slot[2] if slot else "",
+            "lasting": (not g["moment"]) or days >= 2, "rels": g["rels"],
             "support": len(msgs), "days": days, "stasis": 0.0, "msg_ids": [m["id"] for m in msgs],
         })
     return {"messages": messages, "facts": facts}
+
+
+def extract_episodes(all_rows: List[Dict], private_topics=None, gap_min: int = 30, context_sec: int = 300,
+                     reply_sec: int = 180, own_names=None) -> Dict:
+    """Every non-private message, yours and viewers', grouped into sessions.
+    Viewer messages are kept only when they're within context_sec of one of yours (the conversation around you).
+    REPLIED_TO: your message -> the viewer message right before it (within reply_sec) that you were answering:
+    it asked something ("?"), said your name, or shares a word with your message."""
+    pat = classify.private_pattern(private_topics or [])
+    names = [n.lower() for n in (own_names or []) if n and n.strip()]
+    own = re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b", re.I) if names else None
+    by_ch = {}
+    for r in all_rows:
+        text = str(r.get("text", "")).strip()
+        if not text or (pat is not None and re.search(pat, text)):
+            continue
+        secs = to_secs(str(r.get("ts", "") or ""), str(r.get("date", "") or ""))
+        if secs < 0:
+            continue
+        by_ch.setdefault(str(r.get("channel", "") or ""), []).append({
+            "id": int(r["id"]), "text": text, "author": str(r.get("author", "") or "").lower().lstrip("@"),
+            "is_owner": bool(r.get("is_owner")), "channel": str(r.get("channel", "") or ""), "said_at": secs})
+
+    messages, sessions, replies, session_of = [], [], [], {}
+    for ch, msgs in by_ch.items():
+        msgs.sort(key=lambda m: (m["said_at"], m["id"]))
+        mine = [m["said_at"] for m in msgs if m["is_owner"]]
+        if not mine:
+            continue
+        # sessions: split where chat goes quiet for gap_min
+        cur, n = [], 0
+        groups = []
+        for m in msgs:
+            if cur and m["said_at"] - cur[-1]["said_at"] > gap_min * 60:
+                groups.append(cur)
+                cur = []
+            cur.append(m)
+        if cur:
+            groups.append(cur)
+
+        for grp in groups:
+            if not any(m["is_owner"] for m in grp):
+                continue
+            n += 1
+            day = datetime.fromtimestamp(grp[0]["said_at"], tz=timezone.utc).strftime("%Y-%m-%d")
+            sid = f"{ch}:{day}:{n}"
+            kept = []
+            for m in grp:
+                if not m["is_owner"]:
+                    i = bisect.bisect_left(mine, m["said_at"] - context_sec)
+                    if i >= len(mine) or mine[i] > m["said_at"] + context_sec:
+                        continue
+                kept.append(m)
+                session_of[m["id"]] = sid
+            sessions.append({"id": sid, "channel": ch, "started": grp[0]["said_at"], "ended": grp[-1]["said_at"],
+                             "yours": sum(m["is_owner"] for m in kept),
+                             "viewers": len({m["author"] for m in kept if not m["is_owner"]})})
+            messages += kept
+            # replies
+            for idx, m in enumerate(kept):
+                if not m["is_owner"]:
+                    continue
+                mine_terms = set(fact_terms(m["text"]))
+                for j in range(idx - 1, -1, -1):
+                    v = kept[j]
+                    if m["said_at"] - v["said_at"] > reply_sec:
+                        break
+                    if v["is_owner"]:
+                        continue
+                    asked = v["text"].strip().endswith("?") or (own is not None and own.search(v["text"]))
+                    if asked or (mine_terms & set(fact_terms(v["text"]))):
+                        replies.append((m["id"], v["id"], m["said_at"] - v["said_at"]))
+                        break
+    people = {}
+    for m in messages:
+        if not m["is_owner"] and m["author"]:
+            people[m["author"]] = people.get(m["author"], 0) + 1
+    return {"messages": messages, "sessions": sessions, "replies": replies, "session_of": session_of,
+            "people": [{"id": a, "messages": c} for a, c in people.items()]}
 
 
 def extract_cabinet(path: str, private_topics=None) -> List[Dict]:
@@ -147,10 +328,14 @@ def extract_cabinet(path: str, private_topics=None) -> List[Dict]:
                               int(r.get("days", 1) or 1), bool(r.get("old")), "cabinet"))
         for text, st, mentions, days, old, src in items:
             terms = fact_terms(text)
+            low = norm_text(text)
+            slot = find_slot(low) or find_slot("i " + low)       # cabinet facts often drop the "i"
             out.append({
                 "text": text, "source": src, "terms": terms, "topic": topic, "polarity": polarity(text),
-                "past": old, "said_at": -1, "last_said": -1, "valid_from": -1,
-                "valid_to": 0 if old else -1, "support": mentions, "days": days, "stasis": st, "msg_ids": [],
+                "past": old, "said_at": -1, "last_said": -1,
+                "slot": slot[0] if slot else "", "value": slot[1] if slot else "",
+                "slot_kind": slot[2] if slot else "", "lasting": True, "rels": find_rels(low),
+                "support": mentions, "days": days, "stasis": st, "msg_ids": [],
             })
     return out
 

@@ -70,9 +70,11 @@
   "synth_max_words": 25,
   "graph_path": "graph_db/winter.lbdb",
   "graph_match_min": 0.6,
-  "graph_min_support": 2,
-  "graph_max_hops": 4,
-  "graph_replace_sim": 0.5,
   "graph_merge_sim": 0.92,
-  "graph_core_min": 0.7
+  "graph_core_min": 0.7,
+  "graph_stack": 6,
+  "graph_later_sim": 0.5,
+  "graph_session_gap_min": 30,
+  "graph_context_sec": 300,
+  "graph_reply_sec": 180
 }

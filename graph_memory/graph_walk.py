@@ -1,12 +1,19 @@
-"""Step 4: walk the graph for a question. No LLM.
+"""Step 4: walk the graph for a question and STACK the evidence. No LLM, nothing hidden.
 
-  1. seeds      the question's words that exist as Things (+ facts that mean the same, if vectors exist)
-  2. spread     spreading activation = personalized PageRank over Fact <-> Thing <-> Thing links
-                (written in numpy so it works offline; LadybugDB's algo extension downloads at runtime)
-  3. hops       per question type (graph_router): latest version / older version / connect A-B
-  4. verify     graph_verify checks every chosen fact
-  5. verdict    ok | weak | conflict | past | idk  (+ which link is missing)
+  1. seeds   the question's words that exist as Things, people it names (viewer1),
+             and facts that mean the same (if vectors exist)
+  2. spread  spreading activation = personalized PageRank over every link:
+             fact-thing, thing-thing, typed links (shot_with/from/...), fact-message,
+             message-thing, message-person, message-session, replies, said-later
+             (numpy, so it works offline)
+  3. stack   your facts that touch the question's words (+ the viewers' messages when the
+             question names a viewer), ranked - never one "winner", nothing dropped for being old
+  4. labels  each piece says how it relates to the others: said later than [2], opposite
+             feeling to [3], same session as [1], camera = a7iv (newest of 2), viewer1 asked,
+             you replied, lasting / moment, said 3x on 2 days
 """
+from collections import defaultdict
+from datetime import datetime, timezone
 from typing import Dict, List
 
 import numpy as np
@@ -17,53 +24,106 @@ from retrieval.gradient import stem
 
 ALPHA = 0.35          # chance each step jumps back to the question (keeps the walk close to it)
 STEPS = 25
+W = {"ABOUT": 1.0, "RELATED": 0.5, "REL": 1.5, "SAID_LATER": 1.0, "OPPOSITE_FEELING": 0.5,
+     "SUPPORTED_BY": 1.0, "MENTIONS": 0.6, "SAID_BY": 1.0, "IN_SESSION": 0.3, "REPLIED_TO": 1.2}
+
+
+def day(secs) -> str:
+    try:
+        secs = int(secs)
+    except Exception:
+        return "?"
+    return datetime.fromtimestamp(secs, tz=timezone.utc).strftime("%Y-%m-%d") if secs >= 0 else "?"
 
 
 class GraphWalker:
     def __init__(self, store, embedder=None, model_name: str = "", match_min: float = 0.6,
-                 min_support: int = 2, max_hops: int = 4):
+                 min_support: int = 2, max_hops: int = 4, stack: int = 6):
         self.store = store
         self.embedder = embedder
         self.match_min = match_min
-        self.min_support = min_support
+        self.min_days = min_support
         self.max_hops = max_hops
+        self.stack_size = stack
         self._load(model_name)
 
-    # ---------- load the graph into arrays (for spreading) ----------
+    # ---------- load the graph into arrays ----------
     def _load(self, model_name: str):
         s = self.store
-        self.facts = s.rows("MATCH (f:Fact) RETURN f.id AS id, f.text AS text, f.source AS source, "
+        self.facts = s.rows("MATCH (f:Fact) RETURN f.id AS id, f.text AS text, f.source AS source, f.slot AS slot, "
+                            "f.value AS value, f.slot_kind AS slot_kind, f.lasting AS lasting, "
                             "f.polarity AS polarity, f.past AS past, f.said_at AS said_at, f.last_said AS last_said, "
-                            "f.valid_to AS valid_to, f.support AS support, f.days AS days, f.stasis AS stasis, "
-                            "f.salience AS salience, f.core AS core ORDER BY id")
+                            "f.support AS support, f.days AS days, f.stasis AS stasis, f.salience AS salience, "
+                            "f.core AS core ORDER BY id")
         self.things = s.rows("MATCH (t:Thing) RETURN t.id AS id, t.kind AS kind, t.df AS df")
-        self.fact_at = {f["id"]: i for i, f in enumerate(self.facts)}
-        self.thing_at = {t["id"]: i for i, t in enumerate(self.things)}
-        nf = len(self.facts)
-        about = s.rows("MATCH (f:Fact)-[a:ABOUT]->(t:Thing) RETURN f.id AS f, t.id AS t, a.weight AS w")
-        related = s.rows("MATCH (a:Thing)-[r:RELATED]->(b:Thing) RETURN a.id AS a, b.id AS b, r.weight AS w")
-        repl = s.rows("MATCH (n:Fact)-[r:REPLACES]->(o:Fact) RETURN n.id AS n, o.id AS o")
-        self.fact_things = {}
+        self.msgs = s.rows("MATCH (m:Message) RETURN m.id AS id, m.text AS text, m.author AS author, "
+                           "m.is_owner AS is_owner, m.channel AS channel, m.said_at AS said_at")
+        self.people = s.rows("MATCH (p:Person) RETURN p.id AS id, p.messages AS messages")
+        self.sessions = s.rows("MATCH (x:Session) RETURN x.id AS id, x.channel AS channel, x.started AS started")
+        nf, nt, nm, npp = len(self.facts), len(self.things), len(self.msgs), len(self.people)
+        self.off = {"Fact": 0, "Thing": nf, "Message": nf + nt, "Person": nf + nt + nm,
+                    "Session": nf + nt + nm + npp}
+        self.n = nf + nt + nm + npp + len(self.sessions)
+        self.at = {"Fact": {f["id"]: i for i, f in enumerate(self.facts)},
+                   "Thing": {t["id"]: i for i, t in enumerate(self.things)},
+                   "Message": {m["id"]: i for i, m in enumerate(self.msgs)},
+                   "Person": {p["id"]: i for i, p in enumerate(self.people)},
+                   "Session": {x["id"]: i for i, x in enumerate(self.sessions)}}
+        self.msg = {m["id"]: m for m in self.msgs}
+        self.session_info = {x["id"]: x for x in self.sessions}
+
+        q = {"ABOUT": ("Fact", "Thing"), "RELATED": ("Thing", "Thing"), "REL": ("Thing", "Thing"),
+             "SAID_LATER": ("Fact", "Fact"), "OPPOSITE_FEELING": ("Fact", "Fact"),
+             "SUPPORTED_BY": ("Fact", "Message"), "MENTIONS": ("Message", "Thing"),
+             "SAID_BY": ("Message", "Person"), "IN_SESSION": ("Message", "Session"),
+             "REPLIED_TO": ("Message", "Message")}
         src, dst, w = [], [], []
-
-        def edge(u, v, weight):
-            src.extend((u, v)); dst.extend((v, u)); w.extend((weight, weight))
-
-        for r in about:
-            fi, ti = self.fact_at[r["f"]], nf + self.thing_at[r["t"]]
-            edge(fi, ti, float(r["w"]))
-            self.fact_things.setdefault(r["f"], set()).add(r["t"])
-        for r in related:
-            edge(nf + self.thing_at[r["a"]], nf + self.thing_at[r["b"]], 0.5 * float(np.log1p(r["w"])))
-        for r in repl:
-            edge(self.fact_at[r["n"]], self.fact_at[r["o"]], 1.0)
-        self.n = nf + len(self.things)
-        self.src = np.array(src, dtype=np.int64)
-        self.dst = np.array(dst, dtype=np.int64)
+        self.edges = defaultdict(list)
+        for rel, (A, B) in q.items():
+            extra = {"RELATED": ", r.weight AS w", "ABOUT": ", r.weight AS w", "REL": ", r.kind AS kind, r.fact AS fact",
+                     "SAID_LATER": ", r.reason AS why", "OPPOSITE_FEELING": ", r.reason AS why",
+                     "REPLIED_TO": ", r.secs AS secs"}.get(rel, "")
+            for r in s.rows(f"MATCH (a:{A})-[r:{rel}]->(b:{B}) RETURN a.id AS a, b.id AS b{extra}"):
+                self.edges[rel].append(r)
+                u, v = self.off[A] + self.at[A][r["a"]], self.off[B] + self.at[B][r["b"]]
+                weight = W[rel] * (float(np.log1p(r["w"])) if rel == "RELATED" else
+                                   float(r["w"]) if rel == "ABOUT" else 1.0)
+                src += [u, v]; dst += [v, u]; w += [weight, weight]
+        self.src, self.dst = np.array(src, dtype=np.int64), np.array(dst, dtype=np.int64)
         w = np.array(w, dtype=np.float64)
         out = np.zeros(self.n)
         np.add.at(out, self.src, w)
         self.w = w / np.maximum(out[self.src], 1e-12) if len(w) else w
+
+        # quick lookups for labels
+        self.fact_things = defaultdict(set)
+        for r in self.edges["ABOUT"]:
+            self.fact_things[r["a"]].add(r["b"])
+        self.fact_msgs = defaultdict(list)
+        for r in self.edges["SUPPORTED_BY"]:
+            self.fact_msgs[r["a"]].append(r["b"])
+        self.msg_things = defaultdict(set)
+        for r in self.edges["MENTIONS"]:
+            self.msg_things[r["a"]].add(r["b"])
+        self.msg_session = {r["a"]: r["b"] for r in self.edges["IN_SESSION"]}
+        self.msg_person = {r["a"]: r["b"] for r in self.edges["SAID_BY"]}
+        self.replied = defaultdict(list)          # viewer msg -> [your msgs answering it]
+        self.answering = {}                       # your msg -> viewer msg it answered
+        for r in self.edges["REPLIED_TO"]:
+            self.replied[r["b"]].append(r["a"])
+            self.answering[r["a"]] = r["b"]
+        self.later = defaultdict(list)            # newer fact -> [(older, why)]
+        self.earlier = defaultdict(list)          # older fact -> [(newer, why)]
+        for r in self.edges["SAID_LATER"]:
+            self.later[r["a"]].append((r["b"], r["why"]))
+            self.earlier[r["b"]].append((r["a"], r["why"]))
+        self.opposite = defaultdict(list)
+        for r in self.edges["OPPOSITE_FEELING"]:
+            self.opposite[r["a"]].append(r["b"])
+            self.opposite[r["b"]].append(r["a"])
+        self.fact_rels = defaultdict(list)
+        for r in self.edges["REL"]:
+            self.fact_rels[r["fact"]].append((r["kind"], r["a"], r["b"]))
 
         self.vectors = None
         vecs, meta = s.vectors(), s.meta()
@@ -76,12 +136,12 @@ class GraphWalker:
         return bool(self.facts)
 
     def spread(self, seeds: Dict[int, float]) -> np.ndarray:
-        """Personalized PageRank from the seed nodes. Returns a score per fact."""
+        """Personalized PageRank from the seed nodes. Returns a score per node."""
         s = np.zeros(self.n)
         for node, weight in seeds.items():
             s[node] += weight
         if s.sum() <= 0:
-            return np.zeros(len(self.facts))
+            return s
         s /= s.sum()
         r = s.copy()
         for _ in range(STEPS):
@@ -89,192 +149,197 @@ class GraphWalker:
             if len(self.w):
                 np.add.at(nxt, self.dst, r[self.src] * self.w)
             r = ALPHA * s + (1 - ALPHA) * nxt
-        return r[:len(self.facts)]
+        return r
 
     # ---------- the walk ----------
     def walk(self, question: str) -> Dict:
         p = graph_router.plan(question)
-        out = {"question": question, "plan": p, "hops": [], "verdict": "idk", "reason": "",
-               "fact": None, "older": [], "newer": [], "also": [], "conflicts": [], "proof": [], "path": [],
-               "checks": {}}
+        out = {"question": question, "plan": p, "hops": [], "verdict": "idk", "reason": "", "evidence": [],
+               "words": []}
         hop = lambda name, ok, detail: out["hops"].append({"name": name, "ok": ok, "detail": detail})
-        nf = len(self.facts)
+        T, F, M, P = self.off["Thing"], self.off["Fact"], self.off["Message"], self.off["Person"]
 
         # 1. seeds
-        present = [a for a in p["anchors"] if a in self.thing_at]
-        missing = [a for a in p["strong"] if a not in self.thing_at]
-        topics = [t["id"] for t in self.things if t["kind"] == "topic"
-                  and stem(t["id"][6:]) in p["strong"]]
+        named = [w for w in p["words"] if w in self.at["Person"]]
+        strong = [a for a in p["strong"] if a not in named]
+        present = [a for a in p["anchors"] if a in self.at["Thing"] and a not in named]
+        strong_present = [a for a in strong if a in self.at["Thing"]]
+        missing = [a for a in strong if a not in self.at["Thing"]]
+        topics = [t["id"] for t in self.things if t["kind"] == "topic" and stem(t["id"][6:]) in strong]
         seeds = {}
         for a in present:
-            t = self.things[self.thing_at[a]]
-            seeds[nf + self.thing_at[a]] = (0.3 if a in WEAK else 1.0) / max(1, t["df"]) ** 0.5
+            t = self.things[self.at["Thing"][a]]
+            seeds[T + self.at["Thing"][a]] = (0.3 if a in WEAK else 1.0) / max(1, t["df"]) ** 0.5
         for t in topics:
-            seeds[nf + self.thing_at[t]] = 1.0
-        vec_hits = []                     # facts that MEAN the same as the question (only if vectors exist)
+            seeds[T + self.at["Thing"][t]] = 1.0
+        for who in named:
+            seeds[P + self.at["Person"][who]] = 1.0
+        vec_hits = []
         if self.vectors is not None:
             sims = self.vectors @ self.embedder.encode_query(question)
             for i in np.argsort(-sims)[:5]:
                 if sims[i] >= self.match_min:
                     vec_hits.append((int(i), float(sims[i])))
-                    seeds[int(i)] = seeds.get(int(i), 0.0) + 0.5 * float(sims[i])
-        strong_present = [a for a in p["strong"] if a in self.thing_at]
-        out["plan"]["missing"] = missing
-
-        if p["type"] == "related":
-            a, b = (p["strong"] + [None, None])[:2]
-            hop("find thing A", a in self.thing_at, a or "-")
-            hop("find thing B", b in self.thing_at, b or "-")
-        else:
-            detail = ", ".join([f"{a} ✓" for a in strong_present + topics] + [f"{a} ✗" for a in missing])
-            hop("find things", bool(seeds), detail or ("meaning match" if vec_hits else "-"))
+                    seeds[F + int(i)] = seeds.get(F + int(i), 0.0) + 0.5 * float(sims[i])
+        out["words"] = ([(a, True) for a in strong_present + topics] + [(w, True) for w in named]
+                        + [(a, False) for a in missing])
+        hop("find things", bool(seeds), ", ".join(f"{a} {'✓' if ok else '✗'}" for a, ok in out["words"]) or "-")
         if not seeds:
             out["reason"] = "nothing in my memory about " + (", ".join(missing or p["anchors"]) or "that")
             return out
-        coverage = len(strong_present) / len(p["strong"]) if p["strong"] else 1.0
-        # a meaning match can only stand in for MISSING words, and only when it's strong
+        coverage = len(strong_present) / len(strong) if strong else 1.0
         rescue = {self.facts[i]["id"] for i, sim in vec_hits if sim >= self.match_min + 0.15} if coverage < 1 else set()
-        strong_vec = bool(rescue)
-        if coverage < 0.5 and not strong_vec:
+        if coverage < 0.5 and not rescue and not named:
             out["reason"] = "no link for " + ", ".join(missing)
             return out
 
         # 2. spread
-        scores = self.spread(seeds)
+        score = self.spread(seeds)
         want = set(strong_present) | set(topics) or set(present)
+        hop("spread", True, f"{len(seeds)} seeds")
+
+        # 3. stack: your facts
         cands = []
-        for i in np.argsort(-scores):
-            if scores[i] <= 0 or len(cands) >= 30:
-                break
-            f = self.facts[i]
-            touched = self.fact_things.get(f["id"], set())
-            if touched & want or f["id"] in rescue:
-                cands.append(dict(f, score=float(scores[i]), touched=sorted(touched & want)))
-        hop("spread", bool(cands), f"{len(cands)} facts lit up")
-        if not cands:
-            out["reason"] = "the words exist but no fact about you uses them"
+        for f in self.facts:
+            sc = score[F + self.at["Fact"][f["id"]]]
+            touched = self.fact_things.get(f["id"], set()) & want
+            if sc <= 0 or not (touched or f["id"] in rescue):
+                continue
+            cover = len(touched) / max(1, len(want))
+            rank = sc * (0.25 + 0.75 * cover) * (1.0 if f["lasting"] else 0.6) * (0.5 + 0.5 * f["salience"])
+            cands.append(dict(f, kind="fact", rank=rank, touched=sorted(touched)))
+        cands.sort(key=lambda c: -c["rank"])
+        stack = cands[:self.stack_size]
+        # keep the other side of any said-later / opposite link next to what's shown
+        shown = {c["id"] for c in stack}
+        for c in list(stack):
+            for other in [o for o, _ in self.later.get(c["id"], [])] + [o for o, _ in self.earlier.get(c["id"], [])] \
+                    + self.opposite.get(c["id"], []):
+                if other not in shown and len(stack) < self.stack_size + 3:
+                    f = self.facts[self.at["Fact"][other]]
+                    if self.fact_things.get(other, set()) & want:
+                        stack.append(dict(f, kind="fact", rank=0.0, touched=sorted(self.fact_things[other] & want)))
+                        shown.add(other)
+
+        # 3b. viewers' messages, only when the question names a viewer
+        if named:
+            sessions = {self.msg_session.get(m) for c in stack for m in self.fact_msgs.get(c["id"], [])} - {None}
+            vs = []
+            for m in self.msgs:
+                who = self.msg_person.get(m["id"])
+                if m["is_owner"] or who not in named:
+                    continue
+                touched = self.msg_things.get(m["id"], set()) & want
+                if not touched and self.msg_session.get(m["id"]) not in sessions:
+                    continue
+                sc = score[M + self.at["Message"][m["id"]]]
+                vs.append(dict(m, kind="viewer", who=who, rank=sc * (0.25 + 0.75 * len(touched) / max(1, len(want))),
+                               touched=sorted(touched)))
+            vs.sort(key=lambda v: -v["rank"])
+            stack += vs[:3]
+            hop("viewer", bool(vs), f"{len(vs)} messages from {', '.join(named)}")
+        if not stack:
+            hop("stack", False, "the words exist but nothing you said uses them")
+            out["reason"] = "the words exist but nothing you said uses them"
             return out
 
-        # 3. hops by type
-        if p["type"] == "related":
-            both = [c for c in cands if len(set(c["touched"]) & set(p["strong"][:2])) >= 2]
-            if both:
-                hop("connect A-B", True, f"fact #{both[0]['id']} mentions both")
-                cands = both
-            else:
-                path = self._path(p["strong"][0], p["strong"][1]) if all(
-                    x in self.thing_at for x in p["strong"][:2]) else []
-                hop("connect A-B", bool(path), " → ".join(path) if path else "no path")
-                out["path"] = path
-                out["path_only"] = True
-                if not path:
-                    out["reason"] = f"nothing links {p['strong'][0]} and {p['strong'][1]}"
-                    return out
-        self._want = want
-        self._strong = set(strong_present) | set(topics)
-        chosen = self._pick(p["type"], cands, hop)
-        if chosen is None:
-            out["reason"] = out["reason"] or "only old facts, nothing still true"
-            return out
-        fact, kind = chosen
-        out["fact"] = fact
-        out["older"] = [o for o in graph_verify.older_versions(self.store, fact["id"]) if self._same_topic(o)]
-        out["newer"] = [n for n in graph_verify.newer_versions(self.store, fact["id"]) if self._same_topic(n)]
-        out["also"] = [c for c in cands if c["id"] != fact["id"] and c["valid_to"] == -1][:2]
-
-        # 4. verify
-        ch = graph_verify.check(self.store, fact, self.min_support)
-        ch["conflict_rows"] = [c for c in ch["conflict_rows"] if self._same_topic(c)]
-        ch["conflict"] = bool(ch["conflict_rows"])
-        out["checks"] = {k: ch[k] for k in ("proof", "latest", "support", "conflict")}
-        out["proof"], out["conflicts"] = ch["proof_rows"], ch["conflict_rows"]
-        hop("proof", ch["proof"], f"{len(ch['proof_rows'])} messages" if ch["proof_rows"] else
-            ("cabinet" if fact["source"] != "chat" else "none"))
-
-        # 5. verdict
-        if not ch["proof"]:
-            out["verdict"], out["reason"] = "idk", "fact has no source"
-        elif ch["conflict"]:
-            out["verdict"], out["reason"] = "conflict", "I've said both"
-        elif kind == "past":
-            out["verdict"], out["reason"] = "past", "used to, not anymore"
-        elif p["type"] == "history":
-            out["verdict"] = "ok" if out["newer"] or fact["valid_to"] != -1 else "weak"
-            out["reason"] = "" if out["verdict"] == "ok" else "no older version found, this is the only one"
-        elif missing:
-            out["verdict"], out["reason"] = "weak", "no link for " + ", ".join(missing)
-        elif out.get("path_only"):
-            mid = [x for x in out["path"][1:-1] if not x.startswith("fact#")]
-            out["verdict"], out["reason"] = "weak", (f"{p['strong'][0]} and {p['strong'][1]} only connect through "
-                                                     + (", ".join(mid) or "other facts"))
-        elif set(p["strong"]) - set(fact.get("touched", [])) - set(missing) and p["type"] != "related":
-            out["verdict"] = "weak"
-            out["reason"] = "doesn't mention " + ", ".join(sorted(set(p["strong"]) - set(fact.get("touched", []))))
-        elif not ch["support"]:
-            out["verdict"], out["reason"] = "weak", f"said only {fact['support']}x"
+        # order: history = oldest first. otherwise by rank, but facts linked by SAID_LATER stay together,
+        # newest of them first (nothing is dropped - the older ones sit right under it)
+        facts_only = [c for c in stack if c["kind"] == "fact"]
+        viewers = [c for c in stack if c["kind"] != "fact"]
+        if p["type"] == "history":
+            facts_only.sort(key=lambda c: (c["said_at"] if c["said_at"] >= 0 else 1 << 62))
         else:
-            out["verdict"] = "ok"
+            ids = {c["id"] for c in facts_only}
+            group = {c["id"]: c["id"] for c in facts_only}
+
+            def root(x):
+                while group[x] != x:
+                    x = group[x]
+                return x
+            for c in facts_only:
+                for older, _ in self.later.get(c["id"], []):
+                    if older in ids:
+                        group[root(older)] = root(c["id"])
+            best = defaultdict(float)
+            for c in facts_only:
+                best[root(c["id"])] = max(best[root(c["id"])], c["rank"])
+            facts_only.sort(key=lambda c: (-best[root(c["id"])], root(c["id"]), -c["said_at"]))
+        stack = facts_only + viewers
+        hop("stack", True, f"{len(stack)} pieces")
+        out["evidence"] = self._label(stack, p, want)
+        proven = sum(bool(e["proof"]) or e["source"] == "cabinet" for e in out["evidence"])
+        hop("proof", proven == len(out["evidence"]), f"{proven}/{len(out['evidence'])} have a source")
+        out["verdict"] = "found"
+        if missing:
+            out["reason"] = "no link for " + ", ".join(missing)
         return out
 
-    def _same_topic(self, f) -> bool:
-        """A replacement only counts for this question if it's about the same thing."""
-        return bool(self.fact_things.get(f["id"], set()) & self._want)
-
-    def _rank(self, c) -> float:
-        """Spread score, boosted by how many of the question's words the fact covers, then salience."""
-        want = getattr(self, "_strong", set()) or self._want
-        cover = len(set(c.get("touched", [])) & want) / max(1, len(want))
-        return c["score"] * (0.25 + 0.75 * cover) * (0.5 + 0.5 * c["salience"])
-
-    def _pick(self, kind: str, cands: List[Dict], hop):
-        """Returns (fact, how) or None."""
-        if kind == "history":
-            old = [c for c in cands if c["valid_to"] != -1
-                   and (c["past"] or any(self._same_topic(n) for n in graph_verify.newer_versions(self.store, c["id"])))]
-            if old:
-                f = max(old, key=self._rank)
-                hop("older version", True, f"fact #{f['id']} (no longer true)")
-                return f, "history"
-            f = max(cands, key=self._rank)
-            hop("older version", False, "nothing replaced - showing the only version")
-            return f, "history"
-        # current / yes_no / related: follow REPLACES to the still-true version
-        seen, best = {}, []
-        for c in cands:
-            if c["valid_to"] == -1:
-                seen.setdefault(c["id"], c)
-                continue
-            versions = [n for n in graph_verify.newer_versions(self.store, c["id"]) if self._same_topic(n)]
-            newer = [n for n in versions if n["valid_to"] == -1]
-            if newer:
-                n = self.facts[self.fact_at[newer[-1]["id"]]]
-                seen.setdefault(n["id"], dict(n, score=c["score"], via=c["id"],
-                                              touched=sorted(self.fact_things.get(n["id"], set()) & self._want)))
-            elif not versions and not c["past"]:
-                seen.setdefault(c["id"], c)       # replaced, but about something else: still true for this
-        best = sorted(seen.values(), key=self._rank, reverse=True)
-        if best:
-            f = best[0]
-            hop("latest version", True, f"fact #{f['id']}" + (f" (replaced #{f['via']})" if f.get("via") else ""))
-            return f, "current"
-        past = [c for c in cands if c["past"]]
-        if past:
-            f = max(past, key=self._rank)
-            hop("latest version", True, f"fact #{f['id']} is in the past")
-            return f, "past"
-        hop("latest version", False, "every match was replaced or ended")
-        return None
-
-    def _path(self, a: str, b: str) -> List[str]:
-        try:
-            rows = self.store.rows(
-                f"MATCH p = (a:Thing {{id: $a}})-[:ABOUT|RELATED* SHORTEST 1..{int(self.max_hops) * 2}]-"
-                "(b:Thing {id: $b}) RETURN nodes(p) AS ns LIMIT 1", {"a": a, "b": b})
-        except Exception:
-            return []
-        if not rows:
-            return []
-        names = []
-        for n in rows[0]["ns"]:
-            names.append(n["id"] if n.get("_LABEL") == "Thing" else f"fact#{n['id']}")
-        return names
+    # ---------- labels: how each piece relates to the others ----------
+    def _label(self, stack: List[Dict], p: Dict, want) -> List[Dict]:
+        num = {}
+        for i, c in enumerate(stack, 1):
+            num[(c["kind"], c["id"])] = i
+        timelines = {}
+        ev = []
+        for i, c in enumerate(stack, 1):
+            labels = []
+            if c["kind"] == "fact":
+                msgs = sorted(self.fact_msgs.get(c["id"], []), key=lambda m: -self.msg[m]["said_at"])
+                proof = msgs[0] if msgs else None
+                labels.append("lasting" if c["lasting"] else "moment")
+                if c["support"] > 1:
+                    labels.append(f"said {c['support']}x on {c['days']} days")
+                if c["past"]:
+                    labels.append("said as past")
+                if c["core"]:
+                    labels.append("★ core")
+                if c["slot"] and c["slot_kind"] == "single":
+                    if c["slot"] not in timelines:
+                        timelines[c["slot"]] = graph_verify.slot_timeline(self.store, c["slot"])
+                    tl = [t for t in timelines[c["slot"]] if t["value"]]
+                    values = list(dict.fromkeys(t["value"] for t in tl))
+                    tag = f"{c['slot']} = {c['value']}"
+                    if len(values) > 1 and tl:
+                        tag += " (newest)" if tl[-1]["value"] == c["value"] else f" (earlier · {len(values)} values)"
+                    labels.append(tag)
+                elif c["slot"]:
+                    labels.append(f"{c['slot'].replace('_', ' ')}: {c['value']}")
+                older = [(num[("fact", o)], why) for o, why in self.later.get(c["id"], []) if ("fact", o) in num]
+                if older:
+                    older.sort()
+                    labels.append("said later than " + ", ".join(f"[{n}]" for n, _ in older) + f" · {older[0][1]}")
+                for other in self.opposite.get(c["id"], []):
+                    if ("fact", other) in num:
+                        labels.append(f"opposite feeling to [{num[('fact', other)]}]")
+                for kind, a, b in self.fact_rels.get(c["id"], []):
+                    labels.append(f"{kind}: {a} → {b}")
+                for m in msgs:
+                    v = self.answering.get(m)
+                    if v is not None:
+                        who = self.msg_person.get(v, "someone")
+                        hit = num.get(("viewer", v))
+                        labels.append(f"answering {who}" + (f" [{hit}]" if hit else f": \"{self.msg[v]['text'][:50]}\""))
+                        break
+                session = self.msg_session.get(proof) if proof is not None else None
+                ev.append({"n": i, "kind": "fact", "id": c["id"], "text": c["text"], "who": "you",
+                           "said_at": c["said_at"], "source": c["source"], "session": session,
+                           "proof": proof, "labels": labels, "touched": c["touched"]})
+            else:
+                labels.append(f"{c['who']} said")
+                for mine in self.replied.get(c["id"], []):
+                    hit = [n for (k, fid), n in num.items() if k == "fact" and mine in self.fact_msgs.get(fid, [])]
+                    labels.append(f"you replied [{hit[0]}]" if hit else f"you replied: \"{self.msg[mine]['text'][:50]}\"")
+                    break
+                ev.append({"n": i, "kind": "viewer", "id": c["id"], "text": c["text"], "who": c["who"],
+                           "said_at": c["said_at"], "source": "chat", "session": self.msg_session.get(c["id"]),
+                           "proof": c["id"], "labels": labels, "touched": c["touched"]})
+        # same session as an earlier piece
+        first_in = {}
+        for e in ev:
+            sid = e["session"]
+            if sid and sid in first_in:
+                e["labels"].append(f"same session as [{first_in[sid]}]")
+            elif sid:
+                first_in[sid] = e["n"]
+        return ev

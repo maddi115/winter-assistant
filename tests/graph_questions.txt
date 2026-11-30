@@ -1,32 +1,35 @@
-# MuSiQue-style test questions for graph memory (tools/graph_compare.py skips lines starting with #)
-# Edit these to match things you've actually said in chat.
+# Test questions for graph memory (tools/graph_compare.py skips lines starting with #)
+# REPLACE these with questions about things you've really said in chat - that's the real test.
+# Use a real viewer's name where it says viewer1.
 
-# --- current: the latest true fact should win over older ones
-what camera do you use?
-what games do you play?
+# --- things that changed over time (look for "said later" labels)
 what do you drink in the morning?
-do you like sushi?
-
-# --- history: walk back to what was true before
-what camera did you use before?
+how many jobs do you have?
+do you still play valorant?
 what games did you used to play?
-what was your first job?
 
-# --- chained / related: two things that have to connect
+# --- habits vs moments (look for lasting / moment labels)
+do you drink coffee?
+do you eat burritos?
+do you go hiking?
+
+# --- chains: two or more things joined
 what do you shoot the coliseum games with?
 what camera do you use for the games?
-what do you play with your friends?
+where do you work events?
+
+# --- a viewer + you (look for "answering viewer1" / "you replied")
+did viewer1 see the photos from the game i shot with my new camera?
+what did viewer1 ask you about?
+
+# --- opposite feelings
+do you like plain yogurt?
+do you like your job?
 
 # --- decoys: share a word with real facts, but ask something different
 do you like camera bags?
 do you play the drums?
-do you work at a camera store?
 
-# --- changed mind / conflicts: should show both sides or the newest
-do you still like pineapple pizza?
-are you still into valorant?
-
-# --- unanswerable: should be idk, with the missing link named
+# --- unanswerable: should be nothing, with the missing word named
 do you skydive?
-what's your favorite opera?
 have you been to antarctica?
