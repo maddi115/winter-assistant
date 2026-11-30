@@ -80,6 +80,9 @@ class TransportModel:
         if not cands:
             return self._idk(tone, "idk_empty", debug, bool(exclude))
         top = cands[:c.vessels_k]
+        debug["found_by"] = {"vector": sum("vector" in x["found_by"] for x in top),
+                             "gradient": sum("gradient" in x["found_by"] for x in top),
+                             "both": sum(len(x["found_by"]) == 2 for x in top), "top": len(top)}
 
         # 3. stasis gate
         passed, stab, conf = gate(np.stack([x["vector"] for x in top]),

@@ -2,7 +2,7 @@
 
   neon pink      = pulled from a memory vessel (memory.txt / system.txt)
   neon green     = your own words from imported chat data
-  blue gradient  = the AI summarized your words (synthesis, checked against the quotes)
+  gold gradient  = the AI summarized your words (synthesis, checked against the quotes)
   rainbow        = the AI's own words (no evidence / general chat)
 
 Colors only show in a real terminal; saved history and files stay plain text.
@@ -61,3 +61,26 @@ def blue(s: str) -> str:
     def at(t):
         return int(30 + 20 * t), int(110 + 145 * t), 255     # deep blue -> cyan
     return _gradient(s, at)
+
+
+def gold(s: str) -> str:
+    """The AI summarizing YOUR words (gold, so it never looks like the graph's blue dither)."""
+    def at(t):
+        return 255, int(170 + 60 * t), int(20 + 60 * t)     # amber -> light gold
+    return _gradient(s, at)
+
+
+def pipeline(debug: dict, stability_min: float, confidence_min: float, route: str) -> str:
+    """One dim line: how the answer was found (embeddings, both searches, probability stasis)."""
+    fb = debug.get("found_by")
+    if not fb and "stability" not in debug:
+        return ""
+    parts = ["embeddings"]
+    if fb:
+        parts.append(f"vector {fb['vector']} · gradient {fb['gradient']} · both {fb['both']} (top {fb['top']})")
+    if "stability" in debug:
+        st, cf = debug["stability"], debug["confidence"]
+        parts.append(f"stasis stability {st:.2f} {'✓' if st >= stability_min else '✗'} · "
+                     f"confidence {cf:.2f} {'✓' if cf >= confidence_min else '✗'}")
+    parts.append(route)
+    return "\n   " + dim("🔍 " + " → ".join(parts))

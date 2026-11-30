@@ -55,7 +55,7 @@ def render(opener: str, vessels: List[Dict], qtype: str, changed: bool = False,
     tail = "\n".join(x for x in [cites] + blocks if x)
     if synth:
         # the AI's summary of my words (blue), with the real quotes right under it as proof
-        head = "✨ " + (colors.blue(synth) if highlight else synth)
+        head = "✨ " + (colors.gold(synth) if highlight else synth)
         proof = "   ↳ from my messages: " + body
         return head + "\n" + proof + ("\n" + tail if tail else "")
     return f"{opener} {body}".strip() + ("\n" + tail if tail else "")

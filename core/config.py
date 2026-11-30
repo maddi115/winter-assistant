@@ -57,6 +57,7 @@ class Config:
     thread_window_sec: int = 180      # ...within this many seconds, same channel
     thread_max: int = 2               # ...at most this many on each side
     debug: bool = False               # print route / stasis / votes after each answer
+    show_pipeline: bool = True        # one dim line under each answer: embeddings -> searches -> stasis -> route
     stream_chat: bool = False         # true = stream word by word, but skips the "talks about me" check
     # cabinet system (4th result): localjev's fact drawers, see retrieval/cabinet_system.py
     cabinet_path: str = "~/localjev/twitch/facts"
