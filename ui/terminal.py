@@ -94,17 +94,25 @@ class TerminalUI:
         title_display = self.conversation_title if self.conversation_title else "new chat"
         print(f"🚀 {self.label} · {self.persona}'s AI - {title_display}")
         from core import colors
-        print(f"   {colors.pink('pink')} = memory vessels   {colors.green('green')} = {self.persona}'s own words   "
-              f"{colors.gold('gold')} = AI summary of those words   {colors.rainbow('rainbow')} = AI's own words")
         from retrieval.cabinet_system import dither
-        print(f"   {dither(' red-orange ')} = cabinet facts (localjev)")
         try:
             from graph_memory.graph_block import blue_dither
-            print(f"   {blue_dither(' blue dither ')} = graph memory (your exact words, no AI)")
         except Exception:
-            pass
-        print(f"   {colors.dim('🔍')} = how the green answer was found (already inside it): embeddings → "
-              f"vector search + gradient search → probability stasis gate → route")
+            blue_dither = lambda t: t
+        p = self.persona
+        rows = [
+            (colors.green("green"), f"{p}'s own words - found by embeddings → vector + gradient search → "
+                                    "probability stasis gate (see the 🔍 line)"),
+            (colors.pink("pink"), "memory vessels (memory.txt / system.txt)"),
+            (colors.gold("gold ✨"), f"the AI sums up {p}'s quotes in one line (checked against them)"),
+            (colors.rainbow("rainbow"), "the AI's own words (when nothing was found)"),
+            (dither(" red-orange "), f"cabinet: facts localjev learned from {p}'s chats, scored by stasis"),
+            (blue_dither(" blue dither "), f"graph: {p}'s exact lines linked by topic, time and session (no AI)"),
+            ("🔍", "the numbers behind the green answer"),
+        ]
+        for tag, what in rows:
+            pad = " " * max(1, 14 - len(colors.strip(tag)))
+            print(f"   {tag}{pad}= {what}")
         print("="*60)
         print("\nCommands: history | search <query> | quit\n")
 
