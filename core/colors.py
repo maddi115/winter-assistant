@@ -2,8 +2,7 @@
 
   neon pink      = pulled from a memory vessel (memory.txt / system.txt)
   neon green     = your own words from imported chat data
-  gold gradient  = the AI summarized your words (synthesis, checked against the quotes)
-  rainbow        = the AI's own words (no evidence / general chat)
+  rainbow        = the AI's own words (no evidence / general chat / a ✨ one-line summary of your quotes)
 
 Colors only show in a real terminal; saved history and files stay plain text.
 """

@@ -41,7 +41,7 @@ def day(secs) -> str:
 
 class GraphWalker:
     def __init__(self, store, embedder=None, model_name: str = "", match_min: float = 0.6,
-                 min_support: int = 2, max_hops: int = 4, stack: int = 6, private_topics=None):
+                 min_support: int = 2, max_hops: int = 4, stack: int = 6, private_topics=None, names=()):
         self.store = store
         self.embedder = embedder
         self.match_min = match_min
@@ -49,6 +49,8 @@ class GraphWalker:
         self.max_hops = max_hops
         self.stack_size = stack
         self.private_topics = private_topics or []
+        from retrieval.gradient import stem as _stem
+        self.names = {_stem(n.lower()) for n in names if n}       # agentWinter, winter, your handles
         self._load(model_name)
         self.hop = Hopscotch(self)
 
@@ -187,7 +189,7 @@ class GraphWalker:
         # 1. seeds
         named = [w for w in p["words"] if w in self.at["Person"]]
         chans = self.match_channels(p["words"])
-        strong = [a for a in p["strong"] if a not in named and not any(a in c for c in chans)]
+        strong = [a for a in p["strong"] if a not in named and not any(a in c for c in chans) and a not in self.names]
         present = [a for a in p["anchors"] if a in self.at["Thing"] and a not in named]
         strong_present = [a for a in strong if a in self.at["Thing"]]
         missing = [a for a in strong if a not in self.at["Thing"]]

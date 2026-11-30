@@ -268,6 +268,11 @@ def main():
     later = [g.walker.facts[g.walker.at["Fact"][r["a"]]]["text"] for r in g.walker.edges["SAID_LATER"]]
     check("'a cop stopped me' is not a change", not any("cop stopped" in t for t in later), later)
 
+    gn = GraphMemory(g.path, names=["winter", "agentwinter"])
+    r = gn.answer("do you like sushi winter?")
+    check("the bot's name is never a missing word", not any(w == "winter" for w, _ in r["words"]), r["words"])
+    del gn
+
     print("\nchannels (phase 2 with your own data)")
     r = g.answer("what did you say in helgas chat about coffee?")
     check("'helgas' finds the helgascreator channel", ("in helgascreator", True) in r["words"], r["words"])

@@ -62,7 +62,7 @@ def day(secs) -> str:
 
 class GraphMemory:
     def __init__(self, path: str, embedder=None, model_name: str = "", match_min: float = 0.6,
-                 min_support: int = 2, max_hops: int = 4, stack: int = 6, private_topics=None):
+                 min_support: int = 2, max_hops: int = 4, stack: int = 6, private_topics=None, names=()):
         from graph_memory.graph_store import GraphStore
         from graph_memory.graph_walk import GraphWalker
         self.path = os.path.expanduser(path or "")
@@ -71,13 +71,15 @@ class GraphMemory:
             return
         self.store = GraphStore(self.path, read_only=True)
         self.walker = GraphWalker(self.store, embedder, model_name, match_min, min_support, max_hops, stack,
-                                  private_topics)
+                                  private_topics, names)
 
     @classmethod
     def from_config(cls, config, embedder=None):
         return cls(getattr(config, "graph_path", ""), embedder, getattr(config, "embedding_model", ""),
                    getattr(config, "graph_match_min", 0.6), stack=getattr(config, "graph_stack", 6),
-                   private_topics=getattr(config, "private_topics", []))
+                   private_topics=getattr(config, "private_topics", []),
+                   names=[getattr(config, "agent_label", ""), getattr(config, "persona_name", ""), "winter",
+                          "agentwinter"] + list(getattr(config, "owner_handles", [])))
 
     @property
     def ready(self) -> bool:

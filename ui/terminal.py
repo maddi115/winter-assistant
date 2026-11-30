@@ -104,8 +104,7 @@ class TerminalUI:
             (colors.green("green"), f"{p}'s own words - found by embeddings → vector + gradient search → "
                                     "probability stasis gate (see the 🔍 line)"),
             (colors.pink("pink"), "memory vessels (memory.txt / system.txt)"),
-            (colors.gold("gold ✨"), f"the AI sums up {p}'s quotes in one line (checked against them)"),
-            (colors.rainbow("rainbow"), "the AI's own words (when nothing was found)"),
+            (colors.rainbow("rainbow"), "the AI's own words (when nothing was found, or a ✨ one-line summary)"),
             (dither(" red-orange "), f"cabinet: facts localjev learned from {p}'s chats, scored by stasis"),
             (blue_dither(" blue dither "), f"graph: {p}'s exact lines linked by topic, time and session (no AI)"),
             ("🔍", "the numbers behind the green answer"),
