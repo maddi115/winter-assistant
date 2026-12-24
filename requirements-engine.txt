@@ -1,0 +1,5 @@
+# What the engine needs on top of requirements.txt
+prompt_toolkit>=3.0.40
+transformers>=4.51
+httpx
+requests

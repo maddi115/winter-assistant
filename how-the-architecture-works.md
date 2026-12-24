@@ -140,6 +140,9 @@ Your own rules decide what a line says ("coffee is gross" is a no). The pickers 
 winter-assistant/
 ├── NEVER_FORGET.md                    your rules
 ├── how-the-architecture-works.md      this file
+├── CONTEXT.md                         how to run and rebuild all of it, for a new AI or a new PC
+├── setup.sh · backup.py               set up a new PC · one zip with your data
+├── checks/                            every test, and the break-it-on-purpose tool
 ├── main.py                            your stack with your transport model, by itself
 │
 ├── YOUR STACK

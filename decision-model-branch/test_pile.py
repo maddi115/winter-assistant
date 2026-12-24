@@ -4,6 +4,7 @@
   python decision-model-branch/test_pile.py
 """
 import json
+import os
 import sys
 import threading
 import time
@@ -717,7 +718,12 @@ def the_prompts(w):
         check("none yet: she says how to get one", "/auto" in empty("prompts") and "/auto" in empty("prompt 1"))
     finally:
         start.to_clipboard = real
-    check("a PC without clip.exe is no crash", start.to_clipboard("x") is False)
+    path = os.environ.get("PATH", "")
+    try:
+        os.environ["PATH"] = str(w.tmp / "nothing")                  # your PC does have clip.exe: hide it, so your real clipboard isn't touched
+        check("a PC without clip.exe is no crash", start.to_clipboard("x") is False)
+    finally:
+        os.environ["PATH"] = path
 
 
 def the_tidy(w):
