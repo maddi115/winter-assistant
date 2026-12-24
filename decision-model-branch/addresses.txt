@@ -1,0 +1,39 @@
+# address  file  what it does
+S1  decision-model-branch/S1_route.py  what kind of message is this?
+S2  decision-model-branch/S2_find.py  find messages, a new way each round
+S3  decision-model-branch/S3_rank.py  read them and keep the best 6
+S4  decision-model-branch/S4_bar.py  enough evidence, look again, or stop?
+S5  decision-model-branch/S5_pick.py  Qwen thinks, then picks numbers
+S6  decision-model-branch/S6_show.py  show the answer, the bar and the trail
+C1  decision-model-branch/talk/C1_kinds.py  small talk: a hello gets a hello
+C2  decision-model-branch/talk/C2_nothing_new.py  a reply may not bring up something new
+H1  decision-model-branch/healing/H1_finish.py  finish a cut-off sentence with your own next message
+H2  decision-model-branch/healing/H2_look_again.py  no line fits: look once more
+H3  decision-model-branch/healing/H3_why.py  still not sure: write down why
+T0  truth-steering-wheel/T0_wheel.py  the wheel: match, no match, or can't check
+T1  truth-steering-wheel/T1_quote.py  are these really the words?
+T2  truth-steering-wheel/T2_date.py  is it from the time you asked about?
+T3  truth-steering-wheel/T3_fact.py  is the saved fact still true?
+T5  truth-steering-wheel/T5_answer_key.py  did you already correct this one?
+T6  truth-steering-wheel/T6_private.py  is anything private showing?
+T7  truth-steering-wheel/T7_tool.py  is this really what the tool said?
+K1  decision-model-branch/toolbox/K1_chats.py  what we talk about most
+K2  decision-model-branch/toolbox/K2_folder.py  what's in this folder
+K3  decision-model-branch/toolbox/K3_count.py  how many times you said something
+K4  decision-model-branch/toolbox/K4_topics.py  what you talk about most
+K5  decision-model-branch/toolbox/K5_day.py  what you said on a day
+K6  decision-model-branch/toolbox/K6_pc.py  how the PC is doing
+K7  decision-model-branch/toolbox/K7_math.py  math
+K8  decision-model-branch/toolbox/K8_clock.py  the time and the date
+K9  decision-model-branch/toolbox/K9_diary.py  what she did on her own
+A1  autonomous/A1_wake.py  is this a good time?
+A2  autonomous/A2_choose.py  pick one job
+A3  autonomous/A3_do.py  do it, with a time limit
+A4  autonomous/A4_check.py  every quote goes through the wheel
+A5  autonomous/A5_diary.py  write it in her diary
+R1  truth-test/R1_make.py  make questions with known answers, from your own messages
+R2  truth-test/R2_run.py  every version of Winter answers them
+R3  truth-test/R3_score.py  the score, and could it be luck?
+R4  truth-test/R4_learn.py  learn what each piece of evidence is worth
+R5  truth-test/R5_sheet.py  a blind sheet of the lines the rules can't judge
+R6  truth-test/R6_ask.py  she ran it by herself: ask you before switching anything

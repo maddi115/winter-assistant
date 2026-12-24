@@ -1,0 +1,32 @@
+# Fresh questions for test_joined.py, so the winner isn't picked on the questions it was tuned on.
+# One per line. Change these to things you've really talked about.
+what do you think about kombucha?
+what do you think about monster energy?
+what do you think about cheetos?
+what do you think about kick?
+what do you think about twitch?
+what do you think about tesla?
+what do you think about windows?
+what do you think about the gym?
+what do you think about concerts?
+what do you think about database stuff?
+what do you think about viewbotting?
+what do you think about burritos?
+what do you think about waymo?
+what do you think about hollywood?
+what do you put on your eggs?
+what snacks do you like?
+what fast food do you eat?
+what streamers do you watch?
+what do you do at work?
+where do you ride your bike?
+what are your business ideas?
+what programming do you do?
+what makes you mad?
+what do you do late at night?
+what did you do on the weekend?
+what do you do when you're bored?
+what did you play as a kid?
+what do you drink when you're thirsty?
+what do you cook at home?
+what do you think about ai?
