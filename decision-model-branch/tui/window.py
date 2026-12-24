@@ -4,12 +4,14 @@ import re
 import pink
 from core import colors
 from toolbox import box
-from tui import keys, look
+from tui import keys, look, who
 from tui.live import Live
 from ui.terminal import keys_paused
 
 COMMANDS = [("details", "everything behind the last answer (Ctrl+O)"), ("tools", "what she can look up"), ("trail", "every step of the last answer"),
-            ("morning", "what she did, and what she wants to ask you"), ("auto", "she goes on by herself, in this window"), ("diary", "all her notes"),
+            ("morning", "what she did, and what she wants to ask you"), ("auto", "she goes on by herself, in this window"), ("diary", "what she wrote down"),
+            ("notes", "your notes: the topics and the doubles"), ("facts", "what's true right now"), ("ideas", "ideas from your chat messages"), ("prompts", "prompts she made from your ideas, ready to copy"), ("homework", "questions she tried again"),
+            ("picker", "who picks: MiniMax, Span-02, your own service, Qwen, or two together"), ("stack", "what every part of your stack found for the last answer"), ("log", "every step of this chat, with its address"),
             ("undo", "takes back your last correction"), ("history", "this chat so far"), ("search", "find something in your chats with her"),
             ("quit", "leave the chat. She goes on by herself"), ("close", "close everything")]
 NIGHT = ("quit", "exit", "q", "auto", "autonomous")
@@ -64,7 +66,9 @@ def window_on(UI, quiet=None):
                 print(look.hang("", self.details) if self.details else look.answer("There's nothing to open yet. Ask her something first."))
                 return False
             print(look.you(text) + "\n")
-            if low == "history":
+            if low == "picker" and hasattr(self.adapter, "use_picker") and keys.THERE and self.box._screen():
+                print(look.answer(who.run(self.adapter) or "Nothing changed."))
+            elif low == "history":
                 self.show_history()
             elif low == "search":
                 print(look.answer("Type what to look for behind it, like: /search coffee"))
@@ -103,8 +107,9 @@ def window_on(UI, quiet=None):
             rows = getattr(getattr(getattr(getattr(a, "brain", None), "h", None), "store", None), "rows", [])
             model = getattr(getattr(a, "config", None), "model_name", "")
             size = model.split(":")[-1].upper() if ":" in model else model
-            print(look.welcome(self.label, [" · ".join(x for x in (f"{len(rows):,} of your messages" if rows else "", f"Qwen {size}" if size else "") if x),
-                                            getattr(a, "says_on", ""), pink.fit(self.conversation_title or "new chat", 40)]))
+            who = getattr(a, "says_on", "")
+            mine = (f"{len(rows):,} of your messages" if rows else "", getattr(a, "notes_line", ""), f"Qwen {size}" if size and "Qwen" not in who else "")
+            print(look.welcome(self.label, [" · ".join(x for x in mine if x), who, pink.fit(self.conversation_title or "new chat", 40)]))
 
         def show_history(self):
             turns = self.adapter.get_recent_turns(10)

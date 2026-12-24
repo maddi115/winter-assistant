@@ -121,6 +121,112 @@ def world(chat=CHAT):
     return Namespace(tmp=tmp, config=config, path=path, emb=emb, data=tmp / "brain_data")
 
 
+def notes_change():
+    """Notes come and go. Only what's new is read by the model, and an address never points to something else."""
+    print("\nNotes that change")
+    w = world()
+    f, seen, real = w.tmp / "notes", [], w.emb.encode_docs
+    w.emb.encode_docs = lambda texts, *a, **k: (seen.extend(texts), real(texts, *a, **k))[1]
+    store = EvidenceStore(w.config)
+    again = lambda paths=None: (seen.clear(), S.only_notes(w.config, store, w.emb, paths, w.data, live=False))[1]
+    (f / "ideas.txt").write_text("a map of every taco truck\n\nsell photo packs at games\n")
+    (f / "Private stuff").mkdir()
+    (f / "Private stuff" / "diary.txt").write_text("the secret garden is open")
+    (f / "my private list.txt").write_text("the secret garden is closed")
+    run_setup(w)
+    check("nothing changed: she knows, without reading anything", not S.notes_changed(w.data))
+    r = again()
+    check("nothing new: the model reads nothing", r["new"] == 0 and not seen and r["notes"] == 4, (r, seen))
+    find = lambda text: next((x["addr"] for x in brain_for(w, graph=False).h.items if text in x["text"]), None)
+    check("anything called private is never opened", find("secret garden") is None and not any("rivate" in p for _, p in callosum.AddressBook(w.data / "addresses.db").files("notes")))
+    looked, scan = [], os.scandir
+    os.scandir = lambda p: looked.append(str(p)) or scan(p)
+    notes.listed([f])
+    os.scandir = scan
+    check("...it isn't even looked into, so she doesn't see the names of the files in there", looked and not any("rivate" in x for x in looked), looked)
+    for bad in (f / "Private stuff", f / "Private stuff" / "diary.txt"):
+        try:
+            again([bad])
+            check("a private folder is refused, even if you ask", False, bad)
+        except SystemExit as e:
+            check("a private folder is refused, even if you ask", "private" in str(e))
+    (f / "link").symlink_to(f / "Private stuff")
+    (f / "link.txt").symlink_to(f / "Private stuff" / "diary.txt")
+    again()
+    check("...and not through a shortcut either", find("secret garden") is None)
+    old = find("taco truck")
+    (f / "ideas.txt").write_text("one more on top, hello there\n\na map of every taco truck\n\nsell photo packs at games\n")
+    check("a note changed: she notices", S.notes_changed(w.data))
+    r = again()
+    check("only the new piece is read by the model, and the others keep their address", r["new"] == 1 and len(seen) == 1 and "one more" in seen[0] and find("taco truck") == old, (r, seen))
+    (f / "ideas.txt").rename(f / "big plans.txt")
+    again()
+    b = brain_for(w, graph=False)
+    check("renamed: the same address, with the new name", find("taco truck") == old and "big plans.txt" in strip(b.read(old)), (old, find("taco truck")))
+    (f / "sub").mkdir()
+    (f / "big plans.txt").rename(f / "sub" / "big plans.txt")
+    again()
+    check("moved to another folder: the same", find("taco truck") == old)
+    (f / "sub" / "big plans.txt").rename(f / "new.txt")
+    (f / "new.txt").write_text("something completely different, all of it\n\nand this too, all new words")
+    again()
+    check("another note with other words gets its own address", find("completely different").split(":")[0] != old.split(":")[0])
+    check("a note that's gone: its address opens nothing, and the address test is still fine", find("taco truck") is None and brain_for(w, graph=False).book.words_at(old)[0] is None and not brain_for(w, graph=False).book.verify()[2])
+    for x in list(f.glob("*.txt")):
+        x.unlink()
+    r = again()
+    check("no notes left: she still starts", r["notes"] == 0 and not brain_for(w, graph=False).h.is_note.any())
+    r = run_setup(w)
+    check("the messages aren't read again either when they didn't change", r["moments"] == -1 and not [x for x in seen if "coffee" in x], (r["moments"], len(seen)))
+    for n in range(150):
+        (f / f"n{n}.txt").write_text("\n\n".join(f"note {n} says thing {k} about the fair" for k in range(4)))
+    asked, look = [], Path.exists
+    Path.exists = lambda self, *a, **k: (asked.append(self), look(self, *a, **k))[1]
+    calls, said = [], []
+
+    def stops(texts):                                        # Ctrl+C in the middle of the third step
+        calls.append(len(texts))
+        if len(calls) == 3:
+            raise KeyboardInterrupt
+        return real(texts)
+    w.emb.encode_docs = stops
+    try:
+        S.do_notes(callosum.AddressBook(w.data / "addresses.db"), w.emb, w.config, [f], w.data, said.append)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        Path.exists = look
+    check("150 new notes: she doesn't ask the disk about every note again and again", len(asked) < 20, len(asked))
+    check("you see how far she is", any(x.startswith("note 1 of 15") for x in said) and any(x.startswith("128 of 6") for x in said), said)
+    w.emb.encode_docs = lambda texts, *a, **k: (seen.extend(texts), real(texts, *a, **k))[1]
+    r = again()
+    check("stopped in the middle: what was read is saved, and she goes on from there", r["notes"] == r["new"] + 256 >= 600 and len(seen) == r["new"], (r, len(seen)))
+    vectors = {x["text"]: brain_for(w, graph=False).h.vectors[i] for i, x in list(enumerate(brain_for(w, graph=False).h.items))[-3:]}
+    check("every piece has its own numbers", all(np.allclose(v, real([next(y for y in seen if t in y)])[0], atol=1e-5) for t, v in vectors.items() if any(t in y for y in seen)))
+    from test_stack.brain.vectors import Vectors
+    check("another model: nothing from the old one is used", not Vectors(w.data / "notes_vectors.db", "another one").have())
+    book = callosum.AddressBook(w.tmp / "big.db")
+    with book.db:
+        book.db.executemany("INSERT INTO files VALUES(?,?,?)", [(n, f"/x/{n}.txt", "notes") for n in range(1, 300)])
+    no = book.file_no("/x/one more.txt", "notes")
+    addr = book.write(no, [("p", None, 1, 1)])[0]
+    check("more than 255 notes fit, and their addresses open", addr == "0x012C:0001" or callosum.parse(addr) == (no, 1) and callosum.ADDRESS.fullmatch(addr) and book.look_up(addr), addr)
+
+    (f / "data.txt").write_text("real words up here, about the fair\n\ndata " + "x7" * 20000 + " end\n\n" + " ".join(["averylongbutrealwordhere"] * 79))
+    r = again()
+    check("a blob of data or code is left out, and nothing too long goes to the model", find("real words up here") and find("x7x7") is None and max(map(len, seen)) <= notes.READS, max(map(len, seen or [""])))
+    check("...and the addresses are still right", not brain_for(w, graph=False).book.verify()[2])
+
+    print("\nWhat can be quoted from a note")
+    s = notes.sentences
+    check("a list keeps the line it hangs under", s("things i hate:\n- yogurt\n2) cold soup") == [("yogurt", "things i hate"), ("cold soup", "things i hate")], s("things i hate:\n- yogurt\n2) cold soup"))
+    long = "this is one long sentence that goes on and on until\nthe next line. and then a new one"
+    check("a sentence over two lines is one sentence", [x for x, _ in s(long)] == [long.split(". ")[0].replace("\n", " ") + ".", "and then a new one"], s(long))
+    check("short lines are separate", [x for x, _ in s("buy milk\nnot today\n[x] call mom")] == ["buy milk", "not today", "call mom"], s("buy milk\nnot today\n[x] call mom"))
+    p = notes.pieces(["things i hate:"] + [f"- thing number {n} is on this list for a reason" for n in range(20)])
+    check("a long list that's cut in pieces still knows what it hangs under", len(p) > 1 and p[-1]["heading"] == "things i hate", [x["heading"] for x in p])
+
+
 def burrito_world():
     """One exact match, and many weaker ones about the same thing."""
     w = world([("i like burritos", "2025-06-01 10:00:00")]
@@ -633,6 +739,7 @@ if __name__ == "__main__":
     w = world()
     addresses(w)
     note_tests(w)
+    notes_change()
     times()
     last_july()
     thinking(w)

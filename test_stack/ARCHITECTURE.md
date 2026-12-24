@@ -1,6 +1,6 @@
 # Winter: which folder does what
 
-*Last updated: 2026-12-23, v5*
+*Last updated: 2026-12-24, v10.1. How it all works together is in [how-the-architecture-works.md](../how-the-architecture-works.md).*
 
 Every layer sits on top of the one before it. None of them changes the one below, so you can always go back to `python main.py`.
 
@@ -10,8 +10,8 @@ Every layer sits on top of the one before it. None of them changes the one below
 |---|---|
 | `python decision-model-branch/start.py` | **Winter with the engine.** This is the one to use |
 | `python autonomous/night.py` | Autonomous mode. Same as `/auto` in the chat |
-| `python truth-test/run.py` | The test: old Winter against the new engine |
-| `python main.py` | The normal Winter, like always |
+| `python truth-test/run.py` | The test: `main.py` against `start.py`, and every part of your stack |
+| `python main.py` | Your stack with your transport model, by itself |
 
 <details><summary>Older ones, still working</summary>
 
@@ -28,18 +28,27 @@ Every layer sits on top of the one before it. None of them changes the one below
 ```
 winter-assistant/
 │
-├── main.py  core/  retrieval/  transport/            Winter herself            ← not changed
+├── main.py  core/  retrieval/  transport/            YOUR STACK, the core       ← not changed
 │   graph_memory/  storage/  adapters/  tools/
 │
 ├── NEVER_FORGET.md            your rules. Read this first
 │
 ├── decision-model-branch/     THE ENGINE: decides step by step
-│   ├── S1 to S6               route · find · rank · fight · pick · show
+│   ├── stack/    E1 to E7     your whole stack on one pile, the evidence bar, yes against no
+│   ├── S0 to S6               your question · route · find · rank · fight · pick · show
 │   ├── talk/     C1 C2        a hello gets a hello · nothing new
-│   ├── healing/  H1 to H3     finish a sentence · look again · remember why
-│   ├── toolbox/  K1 to K9     count, look up, math, dates
+│   ├── healing/  H1 to H4     finish a sentence · look again · remember why · check herself
+│   ├── learning/ L1 to L3     similar questions · past wins · homework
+│   ├── judge/    J1 to J4     the tiny judge: numbers · % · practice · decide (off until it wins)
+│   ├── picker/   P1 to P6     who picks: MiniMax, Span-02, your own service, Qwen, or two together
+│   ├── add_key.py            put in your key, hidden
+│   ├── deeds.py              "buy" also finds "i bought"
+│   ├── toolbox/  K1 to K13    count, look up, math, dates, notes, facts, ideas
 │   ├── tui/                   how it looks: input box, moving line, folded answers
 │   ├── pink.py                the pink bar
+│   ├── steplog.py             everything she tried: session, turn, step
+│   ├── facts.py               what's true right now
+│   ├── trails/question_pick_history.db   the step log      (stays on this PC)
 │   └── settings.py            what's switched on
 │
 ├── truth-steering-wheel/      THE WHEEL: compares every answer to the real file
@@ -47,9 +56,11 @@ winter-assistant/
 │   └── answer_key/            your corrections               (stays on this PC)
 │
 ├── autonomous/                HER OWN TIME
-│   ├── night.py               autonomous mode: the truth test, then her jobs
+│   ├── night.py               autonomous mode: the truth test, homework, then her jobs
+│   ├── homework.py            tries again what went wrong
 │   ├── A1 to A5               good time? · choose · do · check · diary
-│   ├── jobs/                  the 5 jobs
+│   ├── jobs/                  the 7 jobs. One is the prompter
+│   ├── forms/                 the forms for prompts. Change them, or add your own
 │   └── her_space/             the only place she can write    (stays on this PC)
 │
 ├── truth-test/                THE TEST: is it really better?

@@ -1,2 +1,7 @@
 # The path of every answer, and what you've read. It holds your questions, so it stays on your computer.
 trails/
+# Your keys, and who picks
+.env
+.env.new
+picker.json
+picker.json.new

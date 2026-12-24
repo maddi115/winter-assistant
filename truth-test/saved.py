@@ -5,6 +5,7 @@ One file: results/saved.db. It only holds codes and numbers, never your messages
 import hashlib
 import json
 import sqlite3
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -19,22 +20,25 @@ class Book:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS said(code TEXT PRIMARY KEY, answer TEXT)")
-        self.new = 0
+        self.new, self.lock = 0, threading.RLock()           # two pickers can answer at the same time
 
     @staticmethod
     def code(*what):
         return hashlib.sha1(json.dumps(what, sort_keys=True).encode("utf-8", "replace")).hexdigest()
 
     def get(self, code):
-        r = self.db.execute("SELECT answer FROM said WHERE code=?", (code,)).fetchone()
+        with self.lock:
+            r = self.db.execute("SELECT answer FROM said WHERE code=?", (code,)).fetchone()
         return json.loads(r[0]) if r else None
 
     def put(self, code, answer):
-        self.db.execute("INSERT OR REPLACE INTO said VALUES(?, ?)", (code, json.dumps(answer)))
-        self.new += 1
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO said VALUES(?, ?)", (code, json.dumps(answer)))
+            self.new += 1
 
     def keep(self):
-        self.db.commit()
+        with self.lock:
+            self.db.commit()
 
 
 class Reader:

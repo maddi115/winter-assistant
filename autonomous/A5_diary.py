@@ -37,15 +37,25 @@ def write(world, job, note, why, secs, trail):
     space.mkdir(parents=True, exist_ok=True)
     row = {"id": f"{now:%Y%m%d-%H%M%S}-{job.NAME}", "time": f"{now:%Y-%m-%d %H:%M}", "job": job.NAME, "why": why, "title": note.title,
            "lines": list(note.lines), "quotes": [list(q) for q in note.quotes], "question": note.question,
-           "secs": round(secs, 1), "trail": trail}
+           "secs": round(secs, 1), "trail": trail} | ({"prompts": note.prompts} if note.prompts else {})
     with finish_writing():
-        with open(space / "diary.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-        with open(space / "diary.md", "a", encoding="utf-8") as f:
-            f.write(f"\n## {row['time']}  {note.title}\n\n" + "\n".join(f"- {x}" for x in note.lines)
-                    + f"\n\n`{' → '.join(trail)}` · {why} · {row['secs']}s\n")
+        add(space, row)
         did(world, job, note.used)
     return row
+
+
+def add(space, row):
+    """One row in both diaries."""
+    space = Path(space)
+    space.mkdir(parents=True, exist_ok=True)
+    with open(space / "diary.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    with open(space / "diary.md", "a", encoding="utf-8") as f:
+        f.write(f"\n## {row['time']}  {row['title']}\n\n" + "\n".join(f"- {x}" for x in row["lines"])
+                + f"\n\n`{' → '.join(row['trail'])}` · {row['why']} · {row['secs']}s\n")
+    if row.get("prompts"):                                   # also in a file you can open anywhere
+        with open(space / "prompts.md", "a", encoding="utf-8") as f:
+            f.write("".join(f"\n## {row['time']}  {p['title']}\n\n```\n{p['text']}\n```\n" for p in row["prompts"]))
 
 
 def did(world, job, used=()):

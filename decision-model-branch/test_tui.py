@@ -39,6 +39,8 @@ def folding():
     check("nothing is lost: the rest is in the details", all(x in rest for x in ("🧵 [1]", "0x01:124B", "T1 real words", "healed")), rest)
     a, _, rest = look.fold(MADDI.replace("   🧵", "   " + colors.DIM + "🧵"))
     check("...in color too", "🧵" not in a and "🧵" in rest, a)
+    a, _, rest = look.fold(MADDI.replace("🧵 [1]", "[1]"))
+    check("...and a source without chat around it", a.endswith("[2].") and "[1] twitch" in rest, a)
     tool = "\n\"coffee\": 2 messages\nFirst: 2025\n\n⏱️  0.1s\n\n🧭  steering wheel  ✅ proven: every message, counted\n   🔧 K3\n"
     a, line, _ = look.fold(tool)
     check("a tool: all its lines stay", a.count("\n") == 1 and strip(line) == "✓ proven · every message, counted · 0.1s", (a, strip(line)))
@@ -115,6 +117,35 @@ def typing():
     check("...Esc closes", pick("\x1b", chats) is None)
 
 
+def the_header():
+    print("\nThe box when she starts")
+    real = look.width
+    long = ["7,850 of your messages · 226 notes", "MiniMax M3 + Qwen 9B pick · 13 tools", "new chat"]
+    for room in (64, 90, 120):
+        look.width = lambda: room
+        rows = strip(look.welcome("agentWinter", long)).split("\n")
+        check(f"nothing is cut off, and it's a straight box ({room} wide)", all(any(x in r for r in rows) for x in long) and "..." not in "".join(rows) and len({look.size(r) for r in rows}) == 1, "\n" + "\n".join(rows))
+        check("...the same space between the cat and every line", len({r.index(x) for x in ["agentWinter"] + long for r in rows if x in r}) == 1)
+    look.width = lambda: 90
+    rows = strip(look.welcome("agentWinter", ["12,850 of your messages · 1,226 notes · Qwen 9B and some more", "x"])).split("\n")
+    check("a longer line: the box grows with it", "some more" in "".join(rows) and len({look.size(r) for r in rows}) == 1, rows)
+    look.width = lambda: 66
+    rows = strip(look.welcome("agentWinter", ["x" * 80, "y"])).split("\n")
+    check("no room for that: only the text gets shorter, the cat stays whole", "..." in "".join(rows) and all(look.size(r) == 66 for r in rows) and rows[2].index("x") == rows[1].index("a"), rows)
+    look.width = real
+
+    class A:
+        says_on, notes_line, brain, config = "MiniMax M3 + Qwen 9B pick · 13 tools", "226 notes", None, type("C", (), {"model_name": "qwen3.5:9b"})()
+
+    class UI:
+        def __init__(self, adapter): self.adapter, self.label, self.persona, self.conversation_title = adapter, "agentWinter", "viewer1", ""
+    A.brain = type("B", (), {"h": type("H", (), {"store": type("S", (), {"rows": [0] * 7850})()})()})()
+    out = strip(quiet(window_on(UI)(A()).show_header)[1])
+    check("your messages and notes on one line, who picks on the next, and Qwen only once", "7,850 of your messages · 226 notes " in out and "MiniMax M3 + Qwen 9B pick · 13 tools " in out and out.count("Qwen") == 1, out)
+    A.says_on = "your whole stack · 13 tools"
+    check("Qwen alone: he's named too", "226 notes · Qwen 9B" in strip(quiet(window_on(UI)(A()).show_header)[1]))
+
+
 class Adapter:
     says_on, new_bar = "3 rounds", None
     def __init__(self): self.got = []
@@ -185,6 +216,7 @@ if __name__ == "__main__":
     lines()
     the_line()
     typing()
+    the_header()
     the_window()
     the_start()
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")

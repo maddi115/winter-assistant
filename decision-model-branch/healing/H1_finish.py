@@ -16,7 +16,7 @@ BE = set("is are was were am be".split())
 # ...but these are whole: "yes it is", "that's how they are", "i wanna be", "it better be"
 WHOLE_BE = set("it he she that this they you u ya yall we i there here what who how where when why which them these those everything everyone nobody nothing "
                "as dont do did wont can could would should will might must may to not gotta wanna gonna better always never still already so".split())
-AFTER = {"like": set("feel feels felt its im was were looks look sounds tastes smells be just".split()),
+AFTER = {"like": set("feel feels felt its im is are thats hes shes theyre youre was were looks look sounds tastes smells be just".split()),
          "of": set("lots lot some most one bunch couple because instead full piece bottle cup kinds type types part front tired sick scared afraid "
                    "proud fan".split()),
          "from": set("im was am come came comes".split()),
@@ -42,6 +42,20 @@ def cut_off(text):
     return last in AFTER and before in AFTER[last] and not ASKS & set(toks[:-1])
 
 
+# "whenever i eat spicy noodles" - and then? A sentence that starts like this waits for its second part
+WAITS = re.compile(r"^(?:and |but |so |cuz |like |lol |bro |honestly )*(?:whenever|every ?time|any ?time|each time|when|while|after|before|once|if) (?:i|im|my|we)\b(.*)$")
+SECOND = set("i im ive ill id it its u you ur youre he hes she shes we they theyre them that thats this there theres then so just my dont lets no yes people everyone everybody".split())
+
+
+def waits(text):
+    """Is this only the first part of a sentence? One that already has its second part is whole: "when i was a kid i loved tacos"."""
+    raw = text.strip()
+    m = WAITS.match(" ".join(_tokens(raw)))
+    if not m or not raw[-1].isalnum() or "," in raw:
+        return False
+    return len(m[1].split()) >= 2 and not SECOND & set(m[1].split())
+
+
 @dataclass(frozen=True)
 class Half:
     """The missing half of a cut-off sentence. It's always a real message of yours."""
@@ -59,7 +73,7 @@ def names(text):
 
 def belongs(first, second):
     """Does the second message go on where the first one was cut off?"""
-    return (cut_off(first) and bool(_tokens(second)) and not second.strip().endswith("?") and not names(second) - names(first)
+    return ((cut_off(first) or waits(first)) and bool(_tokens(second)) and not second.strip().endswith("?") and not names(second) - names(first)
             and _tokens(first) != _tokens(second) and max(len(first.split()), len(second.split())) <= LONG)     # of a very long one only a part is shown
 
 
@@ -83,7 +97,7 @@ def partner(h, sources, row):
     """The Half that belongs to this line, or None. h = the hippocampus, sources = the real files."""
     text = h.items[row]["text"]
     real = lambda step: next((x for x in around(h, sources, row, step) if not set(_tokens(x[0])) <= NOTHING), None)     # "lol" in between doesn't count
-    if cut_off(text):
+    if cut_off(text) or waits(text):
         x = real(1)
         return Half(x[0], "after", x[1], x[4], x[2], x[3]) if x and belongs(text, x[0]) else None
     x = real(-1)

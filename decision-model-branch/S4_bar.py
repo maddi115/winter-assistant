@@ -2,7 +2,9 @@
 
 Lines that say the same thing are one stack: they hold each other up. Each stack fills its own bar.
 
-My first guesses:                                        Learned (settings.json, after truth-test/run.py):
+The bar is filled by your whole stack: see stack/E6_pile.py. With the stack switched off, it's this:
+
+  the first guesses                                      learned (only with truth-test/run.py --all)
   up to 5   how well its best line answers                 the same evidence, but every number comes from
   +2        a second kind of search found it               your own messages. Then a bar of 7 means:
   +1 or 2   you said it on other days too                  "7 of 10 lines like this were right in the test"
@@ -10,13 +12,15 @@ My first guesses:                                        Learned (settings.json,
   -2        a newer message says the opposite
 
 One stack wins clearly -> done. It's close, or the winner is thin -> loop again, looking a new way.
-With my guesses the bar is NOT a % chance of being right. It only decides who wins, and when to keep looking.
+The bar is NOT a % chance of being right. It only decides who wins, and when to keep looking.
 """
 import math
 from dataclasses import dataclass, field
 
 import S2_find
 from settings import Settings
+from learning import L1_like
+from stack import E6_pile
 from test_stack.brain import stasis
 from transport.verdict import polarity
 
@@ -55,6 +59,8 @@ class Fight:
     stacks: list = field(default_factory=list)       # the best one first
     says: str = NOT_SURE
     far_ahead: bool = False
+    names: tuple = ("A", "B")
+    about: str = ""                        # "yes against no". Empty = the two best answers
 
     @property
     def winner(self):
@@ -93,7 +99,7 @@ def measure(brain, t, s, won_before, new, steady):
     h = brain.h
     good = [x for x in s.hits if x.judged >= min(REST, s.match)]
     ways = {S2_find.SOURCE.get(k, k) for x in good for k in x.found}
-    days = {int(h.secs[x.item] // 86400) for x in good if h.secs[x.item] > 0}
+    days = {int(h.secs[x.item] // 86400) for x in good if h.secs[x.item] > 0 and not h.is_note[x.item]}      # a note's date is only when the file changed
     s.newer = disagrees(brain, t, s.top)
     s.evidence = (s.match, int(len(ways) > 1), min(2, max(0, len(days) - 1)),
                   int(bool(won_before and new)),             # only if there really was something new to fight
@@ -115,6 +121,13 @@ def as_learned(evidence):
     return (logit(evidence[0]), *evidence[1:])
 
 
+def fill(brain, t, s):
+    """Your whole stack fills the bar (stack/E6_pile.py)."""
+    good = [x for x in s.hits if x.judged >= min(REST, s.match)]
+    s.points, s.why = E6_pile.points(brain, t, good or s.hits[:1], 1 + s.evidence[2], bool(s.evidence[3]), s.newer)
+    return s
+
+
 def count(s, settings):
     """Turns the evidence into points, 0 to 10."""
     match, ways, days, again, newer, steady = s.evidence
@@ -124,11 +137,27 @@ def count(s, settings):
         s.chance = 1 / (1 + math.exp(-max(-30, min(30, total))))
         s.points = round(10 * s.chance)
         return s
-    found = round(3 * steady) if settings.stasis else 2 * ways
+    found = round(3 * steady) if settings.stasis else 0 if settings.once else 2 * ways
+    if settings.once:
+        s.why = [w for w in s.why if w != "found in 2 ways"]
     if settings.stasis:
         s.why = [w for w in s.why if w != "found in 2 ways"] + [f"stasis {steady:.2f}"]
     s.points = max(0, min(10, round(5 * match) + found + days + 2 * again - 2 * newer))
     return s
+
+
+def hint(brain, t, s, settings):
+    """L1: you corrected a question that's nearly the same. That moves the bar a bit, up or down."""
+    right, wrong = getattr(t, "liked", ({}, set()))
+    said = " ".join(brain.h.items[s.top.item]["text"].split()).lower()
+    way = 1 if any(x.addr in right for x in s.hits) else -1 if said in wrong else 0
+    if way:
+        s.why = s.why + ["you said it's right for a question like this" if way > 0 else "you said it's wrong for a question like this"]
+        if settings.learned:
+            s.chance = 1 / (1 + math.exp(-(logit(s.chance) + way)))
+            s.points = round(10 * s.chance)
+        else:
+            s.points = max(0, min(10, s.points + way * L1_like.WORTH))
 
 
 # ---------- the fight ----------
@@ -137,22 +166,27 @@ def fight(brain, t, best, new, n, last=None, settings=Settings()):
     h = brain.h
     held = h.same[last.winner.top.item] if last and last.winner else None
     steady = steadiness(t, h, best)
-    stacks = [count(measure(brain, t, s, held in {h.same[x.item] for x in s.hits}, new, steady.get(s.top.item, 0.0)), settings)
-              for s in stack_up(h, best)]
+    stacks = [measure(brain, t, s, held in {h.same[x.item] for x in s.hits}, new, steady.get(s.top.item, 0.0)) for s in stack_up(h, best)]
+    yours = settings.stack and not settings.learned
+    stacks = [fill(brain, t, s) if yours else count(s, settings) for s in stacks]
+    full = FULL + (yours and not E6_pile.agrees(t))          # your results don't agree with each other: one point more to win
+    for s in stacks:
+        hint(brain, t, s, settings)
     f = Fight(sorted(stacks, key=lambda s: (-(s.chance if s.chance is not None else s.points), -s.match)))
     more = n < settings.rounds
-    if not f.winner or f.winner.trust < LEAST:
+    unheard = getattr(t, "never_heard", False) and f.winner and f.winner.match < FAR       # you never used that word: only a really good line counts
+    if not f.winner or f.winner.trust < LEAST or unheard:
         f.says = AGAIN if more and (n == 1 or new) else NOT_SURE
         return f
-    f.far_ahead = f.winner.trust >= FAR and all(s.trust < REST for s in f.stacks[1:]) and not f.winner.newer
-    if f.far_ahead or (f.winner.points >= FULL and f.lead >= LEAD):
+    f.far_ahead = f.winner.trust >= FAR and all(s.trust < REST for s in f.stacks[1:]) and not f.winner.newer and not (yours and f.winner.points < FULL - 2)
+    if f.far_ahead or (f.winner.points >= full and f.lead >= LEAD):
         f.says = WINS
     elif more and (n == 1 or new):
         f.says = AGAIN
     elif f.other and f.lead < LEAD and f.other.trust >= LEAST:
         f.says = TIE
     else:
-        f.says = WINS if f.winner.points >= FULL else WEAK
+        f.says = WINS if f.winner.points >= full else WEAK
     return f
 
 

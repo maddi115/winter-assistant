@@ -11,7 +11,7 @@ from pathlib import Path
 
 from test_stack.brain.callosum import csv_records, fingerprint
 
-BY_LINE = re.compile(r"0x([0-9a-f]{2})@(\d{1,9})", re.I)
+BY_LINE = re.compile(r"0x([0-9a-f]{2,4})@(\d{1,9})", re.I)
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,7 @@ class Line:
     file: str = ""
     line: int = 0
     problem: str = ""
+    note: bool = False             # it's from one of your notes, not from a chat
 
 
 def clean_time(value):
@@ -97,7 +98,7 @@ class Sources:
         changed = Line(file=path.name, line=e["first"], problem=f"{path.name} changed since the last setup")
         if e["kind"] != "messages":                          # a note
             words, problem = self.book.words_at(addr)
-            return Line(words, "", path.name, e["first"], problem)
+            return Line(words, "", path.name, e["first"], problem, True)
         got = self._chat(path).get(e["first"])
         if got is None:
             return changed

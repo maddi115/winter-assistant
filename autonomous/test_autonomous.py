@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,7 +25,8 @@ import A5_diary
 import jobs
 import trail
 import words
-from jobs import JOBS, Note, checkup, connect, curious, patterns, this_day
+from jobs import JOBS, Note, checkup, connect, curious, patterns, prompter, this_day
+from settings import Settings
 from sources import Sources
 from T0_wheel import Wheel
 from T5_answer_key import AnswerKey
@@ -121,6 +123,13 @@ def the_jobs(w):
     x = fresh(w, "j1", Qwen())
     pairs = curious.look(x)
     check("curious: finds opposite things you said", {p[0] for p in pairs} >= {"mushrooms"} and all(a.when < b.when for _, a, b in pairs), pairs)
+    sign = {"i hate mondays :( look at my baby": 0, "i love you with all my heart": 0, "i hate it when my heart races": 0, "i like video games": 0, "i tried sushi again and i love it now": 1, "i tried sushi. i hate it": -1, "i love my dog": 1}
+    got = {t: curious.feels(t, w_) for t, w_ in zip(sign, ("baby", "heart", "heart", "video", "sushi", "sushi", "dog"))}
+    check("...only if the feeling is really about that word", got == sign, got)
+    talk = [("i love your hair", 1), ("i hate my hair", 3), ("i love trains", 2), ("i hate trains now", 4)]
+    y = fresh(w, "j1b", Qwen())
+    y.messages = [words.Message(t, f"0x01:{900 + d:04X}", f"2025-10-0{d} 10:00:00") for t, d in talk]
+    check("...'i love your hair' and 'i hate my hair' aren't opposites, trains are", [p[0] for p in curious.look(y)] == ["trains"], curious.look(y))
     n = curious.do(x, [p for p in pairs if p[0] == "mushrooms"])
     check("...shows both with the date, and asks", "2025-06-22" in n.lines[0] and "2025-11-22" in n.lines[1] and n.question == "do you like mushrooms?" and len(n.quotes) == 2, n)
     x.wheel.key.mark(n.question, [], right=True)
@@ -147,6 +156,48 @@ def the_jobs(w):
     y = fresh(w, "j4")
     check("private topics are never touched", not any("mushrooms" in str(j.look(y)) for j in (curious, connect)) and "mushrooms" not in str(patterns.look(y)))
     w.config.private_topics.remove("mushrooms")
+
+
+def the_prompter():
+    print("\nThe prompter: prompts from your own ideas")
+    truck = "we should make an app that shows every taco truck on a map"
+    w = world(CHAT + MORE + [(truck, "2025-07-04 10:00:00"), ("@viewer1 taco truck by my house had a line around the block", "2025-07-20 10:00:00"), ("nobody knows where the taco truck is until its gone", "2025-08-02 10:00:00"),
+                             ("i would pay for a taco truck map ngl", "2025-08-03 10:00:00"), ("business idea sell umbrellas when it rains", "2025-09-01 10:00:00"), ("my map of the zoo is wet", "2025-09-07 10:00:00"),
+                             ("app idea: something for my back pain and tacos", "2025-09-08 10:00:00"), ("is a taco truck map a good idea?", "2025-09-09 10:00:00")])
+    quiet(run_setup, w)
+    x = fresh(w, "pr1", None)
+    found = prompter.look(x)
+    check("your ideas are found, the ones with more behind them first", [m.text for m, _ in found] == [truck, "business idea sell umbrellas when it rains"], [m.text for m, _ in found])
+    n = prompter.do(x, found)
+    texts = [p["text"] for p in n.prompts]
+    check("without Qwen only lines that really share something with it go in", [q for _, q in n.quotes] == [truck, "i would pay for a taco truck map ngl", "@viewer1 taco truck by my house had a line around the block",
+                                                                                                            "nobody knows where the taco truck is until its gone"], n.quotes)
+    check("your lines are in every form word for word, with the date, and without the @name", all(f'- "{truck}"   (2025-07-04)' in t and '- "taco truck by my house had a line around the block"   (2025-07-20)' in t for t in texts) and "viewer1" not in "".join(texts), texts[0])
+    check("an app gets the form for apps first, and there's always another one", n.prompts[0]["form"] == "1_first_version" and len(texts) == prompter.VERSIONS == len(set(texts)), [p["form"] for p in n.prompts])
+    fixed = {name: body for name, _, _, body in prompter.forms()}
+    check("everything else in it is the fixed form, not one word more", all(p["text"] == fixed[p["form"]].replace("{lines}", "\n".join(f'- "{words.clean(q)}"   ({m.day})' for m, (_, q) in ((next(m for m in x.messages if m.addr == a), (a, q)) for a, q in n.quotes)))
+                                                                                                             for p in n.prompts))
+    check("every quote goes through the wheel, also the ones in the prompt", A4_check.quotes(n, x.wheel) is n and A4_check.quotes(replace(n, quotes=[(n.quotes[0][0], "i never said this")]), x.wheel) is None
+          and A4_check.quotes(replace(n, prompts=[{"text": "about my therapist"}]), x.wheel) is None)
+    row = A5_diary.write(x, prompter, n, "because", 1.0, ["A1"])
+    check("it's in her diary, and in a file you can open anywhere", row["prompts"] == n.prompts and texts[0] in (x.space / "prompts.md").read_text() and json.loads((x.space / "diary.jsonl").read_text())["prompts"][0]["form"] == "1_first_version")
+    check("the same idea never comes twice", [m.text for m, _ in prompter.look(x)] == ["business idea sell umbrellas when it rains"])
+
+    y = fresh(w, "pr2", Qwen(pick=2))
+    got = prompter.choose(y, found)
+    asked = y.llm.asked[0]
+    check("Qwen picks which idea is a real one, by its number", got[0].text.startswith("business idea") and "pick" in asked[0]["content"] and "[2]" in asked[1]["content"], got[0].text)
+    check("...a broken or silly answer is harmless", prompter.choose(fresh(w, "pr3", Qwen(pick=99)), found) == found[0] == prompter.choose(fresh(w, "pr4", Qwen(pick=None)), found))
+    check("...and which lines belong to it: none is fine too", [m.text for m in prompter.belongs(fresh(w, "pr5", Qwen(pick=[2])), *found[0])] == [found[0][1][1][0].text] and prompter.belongs(fresh(w, "pr6", Qwen(pick=[])), *found[0]) == [])
+    z = fresh(w, "pr7", None)
+    trail.write_read({"seen": [], "asked": [], "answered": {f"n{k}": "copy:4_worth_it" for k in range(4)} | {"m1": "no:1_first_version", "m2": "no:1_first_version", "q": "1"}}, z.trails)
+    check("she learns which form you copy: that one comes first the next time", prompter.do(z, found).prompts[0]["form"] == "4_worth_it", [p["form"] for p in prompter.do(z, found).prompts])
+    own = w.tmp / "forms"
+    own.mkdir()
+    (own / "mine.txt").write_text("title: Mine\nwords: any\n\nMy form:\n{lines}\n")
+    (own / "broken.txt").write_text("title: No place for lines\nwords: any\n\nhello\n")
+    check("you can add your own form. One without a place for your lines is skipped", [f[1] for f in prompter.forms(own)] == ["Mine"])
+    check("the forms are plain and complete", len(fixed) == 5 and all("Don't make up facts about me" in b and "own words" in b for b in fixed.values()) and any("any" in ws for _, _, ws, _ in prompter.forms()))
 
 
 def the_check(w):
@@ -256,6 +307,125 @@ def by_herself(w):
           and (res.mkdir(), (res / "night.json").write_text(json.dumps({"mark": night.mark(), "scores": [1, 1, 1], "ask": False, "settings": {}, "names": [], "verdict": ""})), not night.test_due(res))[-1]
           and ((res / "night.json").write_text(json.dumps({"mark": "old", "scores": [1, 1, 1], "ask": False, "settings": {}, "names": [], "verdict": ""})), night.test_due(res))[-1])
 
+    old = night.read_notes, night.homework, night.run, night.test_due, night.K6_pc.gpu, night.R6_ask.read
+    def a_night(saved):
+        """The truth test ends with trouble. saved = after the score was already there"""
+        due, ran = [True], []
+        def one(command, *a, **k):
+            ran.append(Path(command[1]).name)
+            if ran[-1] == "run.py":
+                due[0] = not saved
+                return "", 1
+            return night.STOP, 0
+        night.read_notes = night.homework = lambda keys: ""
+        night.run, night.test_due, night.K6_pc.gpu = one, lambda: due[0], lambda: None
+        night.R6_ask.read = lambda: {"scores": [7, 5, 9], "ask": False} if saved else None
+        try:
+            return quiet(night.night, None)[1], ran
+        finally:
+            night.read_notes, night.homework, night.run, night.test_due, night.K6_pc.gpu, night.R6_ask.read = old
+    said, ran = a_night(True)
+    check("something breaks after the score was saved: you still get the score, and she says it broke", "start.py 7 right, main.py 5" in said and "broke after that" in said
+          and "One more try" not in said and ran == ["run.py", "start.py"], (said, ran))
+    said, ran = a_night(False)
+    check("...it breaks before there's a score: one more try, then her own time", "One more try" in said and "couldn't run now" in said and "Done" not in said and ran == ["run.py", "run.py", "start.py"], (said, ran))
+
+
+def her_log(w):
+    print("\nHer own step log")
+    import steplog
+    log = steplog.StepLog(w.tmp / "own", "own time")
+    good, rest_ = {"job": "curious", "id": "x", "title": "t", "secs": 1}, "nothing to do"
+    failed = lambda what: any(s[1] is False for s in S.steps_of(what, None))
+    check("a job that broke or lied is a fail, you coming back isn't", failed("⚠️  x broke (E)") and failed("the wheel said NO MATCH, so") and not failed("you came back") and not failed(rest_)
+          and all(s[1] for s in S.steps_of("", good)))
+    a = log.save("t", "job", S.steps_of("", good), "", 1.0, ["0x01:0001"])
+    log.save("the wheel said NO MATCH, so it's not going in the diary", "job", S.steps_of("the wheel said NO MATCH", None), "NO MATCH")
+    out = log.read("own")
+    check("her jobs have addresses too", a == "OWN:0001:01" and "OWN:0001:02  ✗" in out and "A4" in log.read("OWN:0001:02"), out)
+
+    print("\nNotes that changed, before the night")
+    import night
+    import test_stack.setup_brain as setup
+    old, ran = (setup.notes_changed, night.run), []
+    keys = type("K", (), {"look": lambda s, n: ""})()
+    night.run = lambda cmd, *a, **k: (ran.append(cmd), ("", 0))[1]
+    try:
+        setup.notes_changed = lambda: False
+        night.read_notes(keys)
+        check("nothing changed: nothing runs", not ran)
+        setup.notes_changed = lambda: True
+        quiet(night.read_notes, keys)
+        check("a note changed: only the notes are read", len(ran) == 1 and ran[0][-1] == "--only-notes", ran)
+        night.run = lambda *a, **k: (night.BACK, 0)
+        check("you're back while she reads: she stops", quiet(night.read_notes, keys)[0] == night.BACK)
+        setup.notes_changed = lambda: 1 / 0
+        check("the notes folder is gone: the night goes on", night.read_notes(keys) == "")
+    finally:
+        setup.notes_changed, night.run = old
+
+
+def her_homework(w):
+    print("\nHomework, before her own time")
+    import homework
+    import night
+    import steplog
+    space, trails = w.tmp / "hwspace", w.tmp / "hwtrails"
+    from test_stack.brain.callosum import AddressBook
+    book, key = AddressBook(w.data / "addresses.db"), AnswerKey(w.tmp / "hw.json")
+    todo = lambda: homework.todo(space, trails, key, w.config, book)[0]
+    check("no log yet: no homework, and no file is made", todo() == [] and not trails.exists())
+    log = steplog.StepLog(trails)
+    log.save("what happened with the bike?", "maddi", ["S1"], "thin")
+    log.save("what happened with my grandpas funeral?", "maddi", ["S1"], "thin")
+    log.save("did my therapist call?", "maddi", ["S1"], "thin")
+    log.save("what pizza do you love?", "maddi", ["S1"], "")
+    check("only what went wrong. Private and hard things are left alone", todo() == ["what happened with the bike?"], todo())
+    a = homework.replace_bars(Settings(bars=((0, 3, 1, 9),)))
+    check("what a bar meant doesn't count as a change", steplog.knows(book, 0, a) == steplog.knows(book, 0, Settings()) != steplog.knows(book, 1, Settings()))
+    old, ran = (homework.todo, night.run, night.K6_pc.gpu), []
+    keys = type("K", (), {"look": lambda s, n: ""})()
+    night.run = lambda cmd, *a, **k: (ran.append(cmd), ("", 0))[1]
+    night.K6_pc.gpu = lambda: {"busy": 2, "used": 1, "total": 9}
+    try:
+        homework.todo = lambda: ([], "", None)
+        night.homework(keys)
+        check("no homework: no models are loaded", not ran)
+        homework.todo = lambda: (["a", "b"], "", None)
+        out = quiet(night.homework, keys)[1]
+        check("two questions: she does them", len(ran) == 1 and "homework.py" in ran[0][1] and "2 questions" in out, (ran, out))
+        night.K6_pc.gpu = lambda: {"busy": 95, "used": 1, "total": 9}
+        night.homework(keys)
+        check("a game is running: not now", len(ran) == 1)
+        night.K6_pc.gpu = lambda: None
+        night.run = lambda *a, **k: (night.BACK, 3)
+        check("you're back in the middle: she stops", quiet(night.homework, keys)[0] == night.BACK)
+        homework.todo = lambda: 1 / 0
+        check("homework that breaks doesn't stop the night", night.homework(keys) == "")
+    finally:
+        homework.todo, night.run, night.K6_pc.gpu = old
+    keep, copy = night.ENGINE, w.tmp / "engine_copy"
+    shutil.copytree(keep, copy, ignore=shutil.ignore_patterns("__pycache__", "trails", "*.json", ".env"))
+    night.ENGINE, marks = copy, []
+    same = night.mark()
+    for name in ("README.md", "tui/look.py", "engine.py", "S4_bar.py", "stack/E6_pile.py", "picker/P5_both.py", "healing/H4_check.py", "judge/J4_decide.py"):
+        with open(copy / name, "a") as f:
+            f.write("\n# changed\n")
+        marks.append(night.mark())
+    night.ENGINE = keep
+    check("a change in how she answers starts a new truth test, a change in a text or the colors doesn't", marks[:2] == [same, same] and len({same, *marks[2:]}) == 7, marks)
+    check("the test isn't done again because your notes changed, only for new messages", night.mark() == night.mark() and "count()" in Path(night.__file__).read_text())
+
+    print("\nThe ideas job")
+    x = fresh(w, "ideas", Qwen())
+    from jobs import ideas as job
+    x.messages = [replace(m, text=t) for m, t in zip(x.messages, ("i should make an app that finds taco trucks", "i should make an app about my dads funeral", "i should make an app for my therapist"))]
+    got = job.look(x)
+    check("an idea from your messages, nothing hard or private", len(got) == 1 and "taco" in got[0].text, got)
+    note = job.do(x, got)
+    x.state.setdefault("used", {})["ideas"] = note.used
+    check("the same idea never comes twice", job.look(x) == [] and note.quotes[0][0] == got[0].addr)
+
 
 def stopping(w):
     print("\nStopping in the middle")
@@ -342,11 +512,14 @@ if __name__ == "__main__":
     quiet(run_setup, BASE)
     the_cage()
     the_jobs(BASE)
+    the_prompter()
     the_check(BASE)
     choosing(BASE)
     waking(BASE)
     hard_things(BASE)
     by_herself(BASE)
+    her_log(BASE)
+    her_homework(BASE)
     stopping(BASE)
     her_bar(BASE)
     the_diary(BASE)

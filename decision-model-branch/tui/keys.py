@@ -12,17 +12,22 @@ try:
     from prompt_toolkit.key_binding import KeyBindings
     from prompt_toolkit.layout import ConditionalContainer, HSplit, Layout, Window
     from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
-    from prompt_toolkit.layout.processors import BeforeInput
+    from prompt_toolkit.layout.processors import BeforeInput, PasswordProcessor
     THERE = True
 except ImportError:
     THERE = False
 
 CLOSE, DETAILS = "/close", "/details"
 SHOWN = 8
+SECOND = {"picker": [("minimax", "MiniMax M3 and Qwen, the bar decides"), ("span", "Span-02 and Qwen, the bar decides"), ("other", "your own service and Qwen"),
+                     ("qwen", "Qwen alone, everything stays on this PC")]}
 
 
 def matching(commands, text):
     """[(command, what it does)] for what's typed after the /"""
+    second = re.fullmatch(r"/(\w+) +([\w-]*)", text)         # "/picker m" -> /picker minimax
+    if second:
+        return [(f"{second[1]} {name}", what) for name, what in SECOND.get(second[1].lower(), ()) if name.startswith(second[2].lower())]
     if not re.fullmatch(r"/[\w ]*", text) or (" " in text):
         return []
     want = text[1:].lower()
@@ -137,6 +142,51 @@ class Box:
         app = Application(layout=Layout(body), key_bindings=kb, erase_when_done=True, input=self.inp, output=self.out, mouse_support=False)
         app.ttimeoutlen = 0.05                               # Esc works right away
         return app
+
+
+def menu(title, about, rows, at=0, foot="", more=(), inp=None, out=None):
+    """rows = [(what, a few words about it, state)]. (its place, the key you pressed), or (None, "") if you closed it. more = keys that count too, like k"""
+    kb, at = KeyBindings(), [at]
+
+    def move(by):
+        at[0] = (at[0] + by) % len(rows)
+    kb.add("up")(lambda event: move(-1))
+    kb.add("down")(lambda event: move(1))
+    kb.add("tab")(lambda event: move(1))
+    kb.add("enter")(lambda event: event.app.exit(result=(at[0], "enter")))
+    for key in more:
+        for k in (key, key.upper()):
+            kb.add(k)(lambda event, key=key: event.app.exit(result=(at[0], key)))
+    for key in ("escape", "c-c", "c-d"):
+        kb.add(key, eager=True)(lambda event: event.app.exit(result=(None, "")))
+
+    def draw():
+        room = look.width() - 2
+        out_, first = ["", " " + look.hot(title) + look.soft("  " + look.pink.fit(about, room - look.size(title) - 4)), ""], max(0, min(at[0] - SHOWN + 1, len(rows) - SHOWN))
+        wide = min(max(look.size(r[0]) for r in rows), room - 16)
+        for n, (what, says, state) in list(enumerate(rows))[first:first + SHOWN]:
+            what = look.pink.fit(what, wide)
+            left = " " * (wide - look.size(what) + 2)
+            says = look.pink.fit(says, room - wide - look.size(state) - 7) if room - wide - look.size(state) > 16 else ""
+            gap = " " * max(2, room - wide - look.size(says) - look.size(state) - 5)
+            out_.append((" " + look.hot("❯") + " " + what if n == at[0] else look.soft("   " + what)) + look.soft(left + says + gap) + (look.hot(state) if state.startswith("●") else look.soft(state)))
+        left = len(rows) - first - SHOWN
+        return ANSI("\n".join(out_ + [look.soft(f"   {left} more below") if left > 0 else "", look.soft("   " + look.pink.fit(foot, room - 3))]))
+    return Box([], inp, out)._app(HSplit([Window(FormattedTextControl(draw, show_cursor=False), dont_extend_height=True)]), kb).run()
+
+
+def line(label, hint="", hide=False, inp=None, out=None):
+    """One line that you type. hide = you only see dots, for a key. None = you closed it."""
+    text, kb = Buffer(multiline=False), KeyBindings()        # its own box: what you type here never goes in the history of the chat
+    kb.add("enter")(lambda event: event.app.exit(result=text.text))
+    for key in ("escape", "c-c", "c-d"):
+        kb.add(key, eager=True)(lambda event: event.app.exit(result=None))
+    front = lambda: ANSI(look.hot("❯") + " ")
+    under = lambda: ANSI("  " + look.soft(look.pink.fit(hint, look.width() - 3)))
+    body = HSplit([Window(FormattedTextControl(lambda: ANSI(" " + look.hot(label))), height=1),
+                   Window(BufferControl(buffer=text, input_processors=([PasswordProcessor("•")] if hide else []) + [BeforeInput(front)]), wrap_lines=True, dont_extend_height=True),
+                   Window(FormattedTextControl(under), dont_extend_height=True)])
+    return Box([], inp, out)._app(body, kb).run()
 
 
 def pick_chat(chats, inp=None, out=None):

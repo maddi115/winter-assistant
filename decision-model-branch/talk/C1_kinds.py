@@ -24,7 +24,7 @@ SAD = re.compile(r"\b(?:sad|depressed|heartbroken|lonely|miserable|(?:bad|rough|
 PLAIN = set("there again bro bruh dude man buddy homie friend so very really oh ah aw aww well lol haha".split())
 ALSO = {"hello": {"you", "u"}, "i'm good": {"you", "u", "and"}, "nothing much": {"you", "u"}, "ok then": {"then"}, "oh ok": {"then"}, "bye": {"then"}}      # "hey you", "im good and you"
 CROWD = set("guys everyone everybody chat yall fam all friends people".split())      # talking to a group: an answer like that comes last
-SOFT = PLAIN | CROWD | set("too u you then and my much just now today tonight ok okay to a the im its it is for ya your ur me i back winter agentwinter please pls girl sir".split())
+SOFT = PLAIN | CROWD | set("too u you then and my much just now today tonight rn ok okay to a the im its it is for ya your ur me i back winter agentwinter please pls girl sir".split())
 TIME = {"gm": "morning", "morning": "morning", "afternoon": "afternoon", "evening": "evening"} | dict.fromkeys(
     "gn gnight night nite goodnight goodnite nighty tonight sleep dreams bed".split(), "night")      # "good night" is no answer to "good morning"
 
@@ -32,8 +32,8 @@ TIME = {"gm": "morning", "morning": "morning", "afternoon": "afternoon", "evenin
 LOOKS = {
     "hello": ("hi hey hello heya heyo hiya hiyas hai hola yo sup wassup wsup wsg wazzup howdy ayo aye ayy oi ello hallo aloha henlo greetings gm gday heyhey",
               "good (?:morning|afternoon|evening)|what ?s? (?:up|good|poppin|crackin)|long time no see|nice to (?:see|meet) (?:you|u)"),
-    "how are you": ("hru", "how (?:are|r) (?:you|u|ya)(?: doing| feeling| today)*|how (?:you|u) (?:doing|feeling|been)|how have you been|"
-                           "how ?s? (?:is )?(?:it going|life|everything|your day)|(?:are )?(?:you|u) (?:good|ok|okay|alright)"),
+    "how are you": ("hru", "how (?:are|r) (?:you|u|ya)(?: doing| feeling| today)*|how (?:you|u) (?:doing|feeling|been)|how have you been|how was (?:your|ur) (?:day|night|weekend|morning)|"
+                           "how(?: are| r)? things(?: going)?|how ?s? (?:is )?(?:it going|life|everything|your day)|(?:are |r )?(?:you|u) (?:good|ok|okay|alright)"),
     "what are you doing": ("wyd", "(?:what|whatcha|wat) (?:are |r )?(?:you |u )?(?:doing|up to)|what ?s? (?:new|going on|happening)"),
     "are you there": ("", "(?:are |r )?(?:you|u) (?:there|here|awake|alive|up)|any(?:one|body) (?:there|here)"),
     "i'm back": ("", "(?:im|i am) (?:back|home)|(?:i )?(?:finally |just )*got (?:home|back)"),
@@ -49,8 +49,8 @@ LOOKS = {
     "sorry": ("sorry sry srry soz", "my (?:bad|apologies)|i apologize|forgive me"),
     "rude": ("stfu dumbass idiot loser", "(?:fuck|screw) (?:you|u|off)|(?:you|u) (?:suck|stink)|shut up|i hate (?:you|u)|"
              "(?:you ?re|you are|ur|you) (?:so |really |such an? |an? )*(?:stupid|dumb|ugly|annoying|trash|useless|idiot|mean|weird|boring|broken)|(?:bad|dumb|stupid) bot"),
-    "animal": ("meow mew mow maow miaow mrow mrrp nya purr woof bark arf ruff bowwow moo baa quack oink neigh ribbit roar rawr howl awoo chirp cluck squeak hiss hoot caw",
-               "bow wow|tweet tweet|cock a doodle doo"),
+    "animal": ("meow mew mow maow miaow mrow mrrp nya purr woof wuff woff bark bork borf arf arff ruff bowwow bowow baowow baow moo baa quack oink neigh ribbit roar rawr howl awoo chirp cluck squeak hiss hoot caw",
+               "(?:bow|baow|baw|bao) ?wow|wau wau|tweet tweet|cock a doodle doo"),
     "laugh": ("lol lmao lmfao rofl hehe haha heh xd kek lul lulw omegalul", "im (?:dead|dying|crying)|(?:that ?s?|that was|so|too) (?:so |too )*(?:funny|hilarious)"),
     "wow": ("wow woah whoa omg omfg damn dang dayum sheesh jeez geez yikes oof bruh wtf wth", "oh my (?:god|gosh)|holy (?:shit|crap|cow|moly)|no way|what the (?:hell|fuck|heck)|"
             "that ?s? (?:so )?(?:crazy|insane|wild|nuts)"),
@@ -90,7 +90,7 @@ ANSWERS = {"how are you": "i'm good", "what are you doing": "nothing much", "are
 OTHER = {"sad": "comfort", "question": "no idea", "nothing fits": "what"}               # not whole small talk, but there's still a good kind of answer
 
 NOT_SAID = set("brb bbl bbs gtg afk tc wtf wth".split())     # fine to read, but no good as an answer
-CAT, DOG = set("meow mew mow maow miaow mrow mrrp nya purr hiss".split()), set("woof bark arf ruff bowwow bow wow howl awoo".split())
+CAT, DOG = set("meow mew mow maow miaow mrow mrrp nya purr hiss".split()), set("woof wuff woff bark bork borf arf arff ruff bowwow bowow baowow bow baow baw bao wow wau howl awoo".split())
 LAUGH = re.compile(r"a?(?:ha){2,}h?|(?:he){2,}h?|l+o+l+(?:o+l+)*|lmf?a+o+|x+d+")
 FACES = {"😂": "lol", "🤣": "lol", "💀": "lol", "❤": "ily", "🥰": "ily", "😍": "ily", "💕": "ily", "👋": "hi", "👍": "ok", "🐱": "meow", "🐶": "woof", "😮": "wow", "❓": "what"}
 
@@ -131,6 +131,7 @@ def read(text):
     return [squeeze(t) for t in _tokens(text)] or [FACES[ch] for ch in text if ch in FACES] or (["what"] if signs and signs <= set("?!") and "?" in signs else [])
 
 
+ASKS = set("what whats when whens where wheres which whos whose hows does".split())
 NEAR = sorted(w for k in ANSWERS for w in WORDS[k] if len(w) >= 4)
 
 
@@ -140,7 +141,7 @@ def kind(text, known=None):
     toks = read(text)
     if not toks or len(toks) > 9:
         return ""
-    if known is not None:
+    if known is not None and not ASKS & set(toks):           # "whens ur bday" isn't a typo of "gday"
         real = lambda t: len(t) < 4 or t in KNOWN or t in SOFT or t in counting.CHATTY or known(t)
         toks = [t if real(t) else next((w for w in NEAR if one_off(t, w)), t) for t in toks]
     rest, seen = toks, []
@@ -150,7 +151,7 @@ def kind(text, known=None):
             seen.append(k)
             rest = left
     strange = [t for t in rest if t not in SOFT]
-    one_name = len(strange) == 1 and len(toks) <= 3 and seen and seen[0] in ("hello", "bye", "thanks", "animal")      # "thanks jon", "meow bawow"
+    one_name = len(strange) == 1 and not ASKS & set(strange) and len(toks) <= 3 and seen and seen[0] in ("hello", "bye", "thanks", "animal")      # "thanks jon", "meow bawow"
     return seen[0] if seen and (not strange or one_name) else ""
 
 

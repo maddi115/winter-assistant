@@ -2,7 +2,7 @@
 
 An experiment on top of Winter. A part only stays if a test shows it helps.
 
-*Last updated: 2026-12-23, v5*
+*Last updated: 2026-12-24, v10.1*
 
 | Sign | Means |
 |---|---|
@@ -19,9 +19,10 @@ An experiment on top of Winter. A part only stays if a test shows it helps.
 |---|---|
 | `python decision-model-branch/start.py` | Talk to Winter |
 | `/auto` in the chat, or `python autonomous/night.py` | Autonomous mode: the truth test, then her own jobs |
-| `python truth-test/run.py` | Old Winter against the new engine, while you watch |
+| `python truth-test/run.py` | `main.py` against `start.py`, and every part of your stack, while you watch |
 | `python test_stack/setup_brain.py` | Gives every message its address. Run it again after importing new messages |
-| `python main.py` | The normal Winter. Nothing of hers is changed |
+| `python test_stack/setup_brain.py --only-notes --notes FOLDER` | Shows her your notes. Once is enough |
+| `python main.py` | Your stack with your transport model, by itself |
 
 <details><summary>Older tests and demos</summary>
 
@@ -50,17 +51,23 @@ An experiment on top of Winter. A part only stays if a test shows it helps.
 - ✅ **Build 1:** healing, the pink bar that stays, the truth test
 - ✅ **v4:** small talk that fits, and every address works when you type it
 - ✅ **v5:** autonomous mode, the morning page, and a calm new look
+- ✅ **v6:** your notes, "true right now" facts, and the step log
+- ✅ **v7:** homework, one correction helps similar questions, past wins, the idea list
+- ✅ **v8:** "buy" finds "bought", things you never talked about, the tiny judge (off)
+- ✅ **v9:** MiniMax and Span-02 can pick, the pick history
+- ✅ **v10.1:** she reads what you type the way people type (`S0`): "so do you like tea or something", "thoughts on tea", "what about tea"
+- 🟡 **v10:** your whole stack in the evidence bar, two pickers together, the self-check, yes against no, the prompter. *Works, but the truth test on your PC has to show if it's better*
 
 ### Next
 
 - 🟡 **The truth test on your PC.** She runs it herself in autonomous mode, and asks you what stays on
 - ⬜ **Build 2: her productive time**
-  - ⬜ Homework: tries again what she failed
-  - ⬜ Idea catcher and topic book
+  - ✅ Homework: tries again what she failed, but only if something changed
+  - 🟡 Idea catcher and topic book. *From your chat messages. Your notes only if you say yes*
   - ✅ One morning page
   - ✅ Starts when you close the chat
-  - ⬜ A correction helps similar questions too
-  - ⬜ Your notes, and the notes sorter. *Needs your folder*
+  - ✅ A correction helps similar questions too
+  - ✅ Your notes, and the notes sorter. She only lists, she never moves a file
 - ⬜ **Build 3: train the reranker with LoRA.** *Only if the truth test says it's the weak part*
 
 ---
@@ -149,13 +156,15 @@ They work without her:
 
 1. ✅ **Address book.** One small file with every address, file and line. Never your words or IPs
 2. ✅ **Messages.** Each one has an address like `0x01:1A2F`, and it stays the same when you import again
-3. ✅ **Every step has one too.** `S1` to `S6`, and `T`, `K`, `H`, `C`, `A` and `R`. They're all in `addresses.txt`
+3. ✅ **Every step has one too.** `S0` to `S6`, and `T`, `K`, `H`, `C`, `A` and `R`. They're all in `addresses.txt`
 4. ✅ **`read 0x01:1A2F`** opens it in the real file, with what was said around it
 5. ✅ **Typing one works.** `k4` runs that tool (`K!` is `K1`), `s4` says what that part does
 6. ✅ **One-word messages have one too:** `0x01@5430` is line 5430 of file 01
 7. ✅ **Address test.** Opens every address and checks the words, each time you set up the brain
-8. 🟡 **Notes.** They can get addresses too, but the new engine skips them. *Build 2*
-9. 🟡 **Links between notes and messages.** *Waiting for your notes*
+8. ✅ **Notes** have them too, and keep them when a note is renamed or moved
+9. ✅ **Links between notes and messages.** Rules find rare words they share
+10. ✅ **The step log:** `LOG:0012:03:S4` is session 12, question 3, step S4. `OWN:` is her own time
+11. ✅ **One source, one address.** Facts, notes, messages and the log all point to the same address book
 
 ---
 
@@ -173,10 +182,11 @@ These numbers come from an older test with a shaky judge, so they're hints, not 
 | Gradient search (rare words) | 🟡 | Couldn't tell |
 | Time search ("in july") | 🟡 | Couldn't tell. The truth test has its own questions for it |
 | 3 votes | 🟡 | Helped once: +8. The truth test tries it again |
-| Probability stasis | 🟡 | Couldn't tell. The truth test tries it again |
-| Cabinet (localjev) | 🟡 | Couldn't tell. Used in round 2 |
+| Probability stasis | 🟡 | Couldn't tell. Your gate counts for the bar now, and the truth test switches it off once |
+| Cabinet (localjev) | 🟡 | Couldn't tell. On the pile from round 1 now |
+| Your 60/40 ranker | 🟡 | Wasn't in the engine before v10. On public chats it put a right line first in 44% of the questions, against 30% without it |
 | Saved facts (`memory.txt`) | ✅ | Not tested. They're exact, so they go first |
-| Your notes | ⬜ | *Build 2* |
+| Your notes | 🟡 | In the fight since v6. Saved AI chats and code are left out since v10 |
 | Skipping the reranker when both databases agree | ❌ | Lost right answers |
 | Local AI as a judge | ❌ | 12 of 24, a coin flip |
 
@@ -188,17 +198,17 @@ These numbers come from an older test with a shaky judge, so they're hints, not 
 
 1. ✅ **Pull.** Every search brings its own list, a new way each round
 2. ✅ **Pool.** One list, no repeats, and it remembers who found what
-3. 🟡 **Probability stasis.** StasisScore = mean / (1 + variance). *Off until the truth test says it helps*
-4. ✅ **Shortlist.** The reranker reads the best 20, and the best 6 go on
+3. 🟡 **Probability stasis.** Your gate: if the best 5 don't agree, a line needs 1 point more. *StasisScore for every line is off until the truth test says it helps*
+4. ✅ **Shortlist.** The reranker reads the best of every part of your stack, 26 lines, and the best 6 go on
 5. ✅ **Truth against truth.** The two best go head to head, each with its own evidence
 6. ✅ **Loop.** It's close, or it doesn't make sense: look again, in a new way
-7. ✅ **Pick.** Qwen picks numbers. One answer far ahead? Then he isn't needed
+7. ✅ **Pick.** MiniMax and Qwen pick numbers. If they don't agree, the evidence bar decides. One answer far ahead? Then nobody is asked
 8. ✅ **Show.** Your exact words, with the address, file and line, and what's behind it
 
 **From the joined version (v3.6), still used:**
 
 - ✅ "Maddi or Winter?" is the first check
-- ✅ Winter's own answer is the base for yes / no, "coffee or tea?" and "anything else?"
+- ✅ Your own verdict rules decide yes or no. Since v10 every yes line fights every no line
 - ✅ The same checks on every line, no matter who found it
 - ✅ Fairer scores: right, wrong and not sure, each on its own. *In the truth test*
 - ➖ The 30 new questions. *The truth test makes its own*
@@ -298,7 +308,7 @@ Controls hunger, temperature and sleep.<br>
 - ✅ One command wakes her, one stops her, even in the middle of a job
 - ✅ She waits while you're talking to her
 - ✅ Curiosity, boredom and energy come from real numbers. Rules pick the job
-- ✅ Five jobs: curious, this day, connect, patterns, checkup
+- ✅ Seven jobs: curious, the prompter, this day, connect, patterns, ideas, checkup
 - ✅ She goes first when you open her: one question at a time, never the same one twice
 - ✅ Your answer to her question goes in the answer key
 - ✅ Diary: what she did, why, how long it took, and every address she used
@@ -318,15 +328,20 @@ Controls hunger, temperature and sleep.<br>
 ## Learning
 
 1. ✅ **Learn the points.** What each piece of evidence is worth, learned from your messages. *🟡 The truth test decides if it's used*
-2. ⏸️ **Skill memory.** It was for code
-3. ⬜ **Learning from mistakes.** That's the homework in Build 2
-4. ➖ **Stronger with use.** Wrong answers would get stronger too
-5. ➖ **Sleep summaries.** He'd have to write them
-6. ⏸️ **Learning from surprise.** It was for code
+2. ✅ **The step log.** Pass or fail for every step, with your verdict next to it. *Learning from it is next*
+3. 🟡 **One source counts once.** A switch in the truth test
+4. ⏸️ **Skill memory.** It was for code
+5. ✅ **Learning from mistakes.** That's the homework. She only tries again if something changed
+   - 🟡 **Past wins.** Qwen sees 1 or 2 right answers first. A switch in the truth test
+6. ➖ **Stronger with use.** Wrong answers would get stronger too
+7. ➖ **Sleep summaries.** He'd have to write them
+8. ⏸️ **Learning from surprise.** It was for code
 
 ---
 
 ## Not now
+
+Memvara, HyperCrux, HelixDB, Turso, Materialize, Minigraf and PageIndex: they overlap with what's here. A small SQLite file passed the same facts test as Memvara, 20 of 20.
 
 GraphRAG, LightRAG, RAPTOR, Mem0, Zep, A-MEM, kNN-LM, RETRO and Hopfield memory. They need an AI to read everything first, need a specially trained model, or add nothing new at this size.
 

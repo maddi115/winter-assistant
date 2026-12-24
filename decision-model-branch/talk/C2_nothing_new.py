@@ -1,4 +1,4 @@
-"""C2 - a reply may not bring up something new. "Thanks for giving $4k jon" is no reply to "mow": nobody said anything about jon or money.
+"""C2 - a reply may not bring up something new. "Thanks for the big lamp bob" is no reply to "mow": nobody said anything about bob or a lamp.
 
 Everything special in the line (a topic, a name, a number) has to be in your message too. Rules only.
 """

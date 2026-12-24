@@ -1,0 +1,14 @@
+title: The first small version
+words: app apps website site web tool bot map game software extension program robot machine code
+
+I want to build the first small version of this idea. These are my own words, copied from old chats:
+
+{lines}
+
+Do this in order:
+1. Ask me 3 questions at most, and only if you can't start without the answers.
+2. Make a checklist of the smallest version that's really useful. List what you left out.
+3. Show how the folders and files will look.
+4. Then build it one step at a time. After every step, give me one command to try it myself.
+
+Rules: free or very cheap tools, as few parts as possible, plain words. Don't make up facts about me. Test what you build before you say it works.

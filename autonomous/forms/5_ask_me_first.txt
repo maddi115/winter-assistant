@@ -1,0 +1,15 @@
+title: Let it ask you questions first
+words: any
+
+I have an idea, but it isn't finished yet. These are my own words, copied from old chats:
+
+{lines}
+
+Ask me questions about it, one at a time, 7 at most. Start with the one that matters most, and wait for my answer.
+Then write it down for me like this:
+- the idea in one sentence
+- who it's for
+- the smallest version
+- the first 3 steps
+
+Rules: short questions in plain words. Don't make up facts about me, and don't start building yet.

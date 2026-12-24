@@ -1,9 +1,12 @@
 """Curious: truth against truth. Finds two messages where you said the opposite, and asks which one is true now. Your answer goes in the answer key."""
 import json
+import re
 from collections import defaultdict
 
 import trail
 import words
+from stack import E7_sides
+from stack.E5_about import whose
 from T5_answer_key import same_question
 from transport.classify import private_pattern
 from A4_check import HARD
@@ -12,6 +15,14 @@ from transport.verdict import NEG_VERBS, POS_VERBS, _tokens, polarity, polarity_
 
 NAME, EVERY = "curious", 0
 MOST, SHOW = 40, 5                 # a word in more messages than this is too general
+NOT_A_THING = {stem(w) for w in E7_sides.GOOD | E7_sides.BAD | set("ugly pretty cute stupid dumb weird crazy sad happy lucky sorry".split())}
+TO_YOU = re.compile(r"\b(?:love|like|hate|miss|want|need) (?:you|u|ya|yall|(?:it )?(?:when|how|that|if))\b", re.I)       # "i love you with all my heart" isn't about your heart
+
+
+def feels(text, word):
+    """+1 you like it, -1 you don't, 0 = this message doesn't really say that about this word"""
+    found = sum(polarity_about(s, [word]) for s in E7_sides.sentences(text, [word]) if not E7_sides.other_thing(s, [word]) and not TO_YOU.search(s))
+    return (found > 0) - (found < 0)
 
 
 def look(world):
@@ -27,11 +38,11 @@ def look(world):
         if len(m.text.split()) > 30 or m.text.strip().endswith("?") or not polarity(m.text) or (hidden and hidden.search(m.text)) or HARD.search(m.text):
             continue
         for w in terms:
-            p = polarity_about(m.text, [w])
-            if p and w not in people:
-                feel[w, which(m.text, w)].append((m, p))
+            p = feels(m.text, w) if w not in people and w not in NOT_A_THING else 0
+            if p:
+                feel[w, which(m.text, w), whose(m.text, {w})].append((m, p))       # "i love your hair" and "i hate my hair" aren't opposites
     out, lines = [], set()
-    for (w, _), said in feel.items():
+    for (w, _, _), said in feel.items():
         if w in used or not 2 <= seen[w] <= MOST:
             continue
         newest, sign = said[-1]

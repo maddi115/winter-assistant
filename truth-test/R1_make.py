@@ -3,6 +3,7 @@
   how you feel   "what do you think about soda?"      right = the lines where you clearly say you like it or not
   what you did   "what did you buy?"                  right = the lines that say it: "i bought ..."
   in a month     "what did you buy in july 2025?"     right = the same, but only from that month
+  yes or no      "do you like soda?"                  right = a line that says what you said last: yes or no
   never said     "what do you think about opera?"     right = she says she's not sure, because you never said a word about it
 
 The rules only know the very clear lines. "just had some tacos" is a fine answer to "what did you eat?", but no rule sees that.
@@ -20,7 +21,8 @@ from retrieval.gradient import STOP_WORDS, stem
 from transport.packer import LONG
 from transport.verdict import ADVERBS, NEGATORS
 
-FEEL, DID, MONTH, NEVER = "how you feel", "what you did", "in a month", "never said"
+FEEL, DID, MONTH, NEVER, YESNO = "how you feel", "what you did", "in a month", "never said", "yes or no"
+KINDS = (FEEL, DID, MONTH, YESNO, NEVER)       # in the order of the table
 
 
 @dataclass(frozen=True)
@@ -187,6 +189,19 @@ def feelings(texts, people=(), least_other=1):
     return out
 
 
+def yes_or_no(texts, days, cases):
+    """"do you like soda?", about the same things. Right = a line that says what you said last. If you hated it later, an old "i love it" is wrong."""
+    out = []
+    for c in cases:
+        if c.kind != FEEL or c.maybe is None:
+            continue
+        thing = next((m[1] for a in ASK if (m := re.fullmatch(re.escape(a).replace(r"\{\}", "(.+)"), c.q))), "")
+        signs = {r: feeling(texts[r], c.group)[0] for r in c.right}
+        last = signs[max(c.right, key=lambda r: (days[r], r))]
+        out.append(Case(f"do you like {thing}?", YESNO, c.group, frozenset(r for r, s in signs.items() if s == last), c.maybe))
+    return out
+
+
 FAVORITE = r"fav(?:e|orite|ourite)?s?"
 FIRST_WAY = re.compile(rf"\bmy {FAVORITE} (?:\w+ )?(\w+) (?:is|was|are|has to be|would be|gotta be) \w+")          # my favorite game is ...
 OTHER_WAY = re.compile(rf"\w+ (?:is|are|was|were) my {FAVORITE} (?:\w+ )?(\w+)$")                                 # ... is my favorite game
@@ -313,8 +328,8 @@ def never(texts):
 def make(rows, people=(), fits=lambda q: True):
     """Every question that can be made. rows = Winter's messages. fits(q) = does this question really go to her search?"""
     texts, days = [r["text"] for r in rows], [(r.get("ts") or r.get("date") or "")[:10] for r in rows]
-    out, seen = [], set()
-    for c in favorites(texts) + feelings(texts, set(people)) + doings(texts, days) + never(texts):
+    out, seen, felt = [], set(), feelings(texts, set(people))
+    for c in favorites(texts) + felt + doings(texts, days) + never(texts) + yes_or_no(texts, days, felt):
         if c.q not in seen and fits(c.q):
             seen.add(c.q)
             out.append(c)
@@ -322,6 +337,7 @@ def make(rows, people=(), fits=lambda q: True):
 
 
 SHARE = {FEEL: 0.5, DID: 0.12, MONTH: 0.2, NEVER: 0.18}
+MORE = 0.25                                      # yes / no questions come on top: 25 with 100 others
 
 
 def side(case):
@@ -330,7 +346,7 @@ def side(case):
 
 
 def choose(cases, most):
-    """At most this many, mixed, and always the same ones. "Never said" is never more than its share."""
+    """At most this many, mixed, and always the same ones, and then the yes / no questions. "Never said" is never more than its share."""
     by = defaultdict(list)
     for c in sorted(cases, key=lambda c: number(c.q)):
         by[c.kind].append(c)
@@ -338,4 +354,4 @@ def choose(cases, most):
     room = round(most * (1 - SHARE[NEVER])) - len(real)
     real += [c for kind in (FEEL, MONTH, DID) for c in by[kind] if c not in real][:max(0, room)]
     out = real + by[NEVER][:round(len(real) * SHARE[NEVER] / (1 - SHARE[NEVER]))]
-    return sorted(out, key=lambda c: number(c.q))
+    return sorted(out + by[YESNO][:round(most * MORE)], key=lambda c: number(c.q))

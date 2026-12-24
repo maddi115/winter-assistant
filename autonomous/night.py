@@ -105,11 +105,13 @@ def run(command, keys, came_back=lambda: False, wait=WAIT):
 def mark():
     """Changes when the engine, the test or your messages change. Then an old result says nothing anymore."""
     h = hashlib.sha1()
-    files = [*ENGINE.glob("S*.py"), *(ENGINE / "healing").glob("H*.py"), ENGINE / "engine.py", *TEST.glob("R[1-4]_*.py"), *(ROOT / "test_stack" / "brain").glob("*.py")]
+    files = [*ENGINE.glob("S*.py"), *(ENGINE / "healing").glob("H*.py"), ENGINE / "engine.py", ENGINE / "deeds.py", *(ENGINE / "judge").glob("J*.py"), *(ENGINE / "stack").glob("E*.py"), ENGINE / "picker" / "P5_both.py", *TEST.glob("R[1-4]_*.py"), *(ROOT / "test_stack" / "brain").glob("*.py")]
     for f in sorted(files):
         h.update(f.read_bytes())
     book = ROOT / "test_stack" / "brain_data" / "addresses.db"
-    h.update(str(book.stat().st_size if book.exists() else 0).encode())
+    if book.exists():                                        # your messages count, your notes don't: the test isn't about those
+        from test_stack.brain.callosum import AddressBook
+        h.update(str(AddressBook(book).count()).encode())
     return h.hexdigest()[:16]
 
 
@@ -126,8 +128,48 @@ def small(text):
     print(look.under(look.soft(text)), flush=True)
 
 
+def read_notes(keys):
+    """New or changed notes are read first, so the rest of the night knows them. "" = go on, or BACK / STOP."""
+    from test_stack.setup_brain import notes_changed
+    try:
+        if not notes_changed():
+            return ""
+    except Exception:                                        # the folder is busy or gone. That's no reason to stop
+        return ""
+    say("Your notes changed, so I read the new ones first.")
+    why, code = run([sys.executable, str(ROOT / "test_stack" / "setup_brain.py"), "--only-notes"], keys)
+    if code and why not in (BACK, STOP):
+        small("That didn't work. The notes from before are still there.")
+    return why
+
+
+def homework(keys):
+    """Questions that went wrong, tried again. "" = go on, or BACK / STOP."""
+    from homework import todo
+    try:
+        n = len(todo()[0])
+    except Exception:                                        # no homework is no reason to stop the night
+        return ""
+    g = K6_pc.gpu()
+    if not n or (g and g["busy"] >= A1_wake.BUSY):
+        return ""
+    say(f"Homework: {n} question{'s' if n > 1 else ''} that went wrong before.")
+    since = time.time()
+    why, code = run([sys.executable, str(HERE / "homework.py")], keys, lambda: A1_wake.last_message(TRAILS) < time.time() - since)
+    from learning.L3_homework import read
+    last = read(HER_SPACE)["last"]
+    if code and why == "":
+        small("That didn't work now. She tries it another night.")
+    elif last and last["time"] >= time.strftime("%Y-%m-%d %H:%M", time.localtime(since)):
+        small(f"Tried {last['tried']}, found {last['found']}." + (" She asks you if they're right." if last["found"] else "") + (" The rest comes later." if why else ""))
+    return why
+
+
 def night(keys):
     """BACK or STOP"""
+    what = read_notes(keys)
+    if what in (BACK, STOP):
+        return what
     since, tries = time.time(), 0
     away = lambda: A1_wake.last_message(TRAILS) < time.time() - since          # you typed something in another window
     while test_due() and tries < 2:
@@ -137,7 +179,7 @@ def night(keys):
             if what:
                 return what
             continue
-        say("First, the truth test: old Winter against the new engine.")
+        say("First, the truth test: main.py against start.py.")
         small("It pauses when you're back, and goes on from there next time.")
         since = time.time()
         why, code = run([sys.executable, str(TEST / "run.py"), "--night", mark()], keys, away)
@@ -152,13 +194,18 @@ def night(keys):
                     return what
             since = time.time()
             continue
-        if code == FINISHED:
+        if code == FINISHED or not test_due():               # not due anymore = the score is saved, even if something broke after that
             d = R6_ask.read()
             if d:
-                small(f"Done: new engine {d['scores'][0]} right, old Winter {d['scores'][1]}, of {d['scores'][2]} questions." + (" She has a question for you about it." if d["ask"] else ""))
+                small(f"Done: {R6_ask.START} {d['scores'][0]} right, {R6_ask.MAIN} {d['scores'][1]}, of {d['scores'][2]} questions." + (" She has a question for you about it." if d["ask"] else ""))
+            if code != FINISHED:
+                small("Something broke after that, but the score is saved. Paste the lines above to Claude.")
             break
         tries += 1
         small("The test couldn't run now, so she goes on with her own jobs." if tries > 1 else "That didn't work. One more try.")
+    what = homework(keys)
+    if what in (BACK, STOP):
+        return what
     say("Now her own time.")
     why, code = run([sys.executable, str(HERE / "start.py"), "--night"], keys)
     if why:

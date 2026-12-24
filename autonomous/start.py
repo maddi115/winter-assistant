@@ -26,6 +26,7 @@ import A3_do
 import A4_check
 import A5_diary
 import cage
+import steplog
 from core import colors
 from pink import JOB, Pink
 from tui import look
@@ -72,6 +73,16 @@ def _steps(world, job, found, why, limit, every, bar, t0):
     bar.stage("diary", "writing it down")
     row = A5_diary.write(world, job, note, why, time.time() - t0, ["A1", "A2", "A3", "A4", *(["T1"] if note.quotes else []), "T6", "A5"])
     return "wrote it in her diary", row
+
+
+def steps_of(what, row):
+    """A1 to A5 for the step log. A job that was stopped because you came back didn't fail."""
+    if row:
+        return [("A2", True, row["job"]), ("A3", True, ""), ("A4", True, "every quote is real"), ("A5", True, row["id"])]
+    if "NO MATCH" in what:
+        return [("A2", True, ""), ("A3", True, ""), ("A4", False, what)]
+    broke = "broke" in what or what.startswith("🛑") or "took longer" in what
+    return [("A2", None, what)] if not broke else [("A2", True, ""), ("A3", False, what)]
 
 
 def show(row):
@@ -125,6 +136,9 @@ def main():
     if "without Qwen" in heard.getvalue():
         print(look.under(look.soft("Qwen isn't there, so rules pick instead of him.")))
     world.state = A5_diary.load(space)
+    log = steplog.StepLog(space, "own time")                 # opened before the cage closes, and it's in her own folder
+    with contextlib.suppress(Exception):
+        log._open()
     close_cage(world)
     (space / RUNNING).write_text(json.dumps({"pid": os.getpid(), "born": born(os.getpid())}))
     if not args.night:
@@ -142,6 +156,9 @@ def main():
                 continue
             waiting = ""
             what, row = one_job(world, args.jobs, every=0.5, bar=Live(JOB))
+            steps = steps_of(what, row)
+            failed = any(s[1] is False for s in steps)
+            log.save(row["title"] if row else what, "job" if row or failed else "rest", steps, what if failed else "", row["secs"] if row else 0.0, [a for a, _ in row["quotes"]] if row else ())
             if row:
                 show(row)
             else:

@@ -1,10 +1,18 @@
 # The truth test
 
-Old Winter against the new engine, on about 100 questions made from **your own messages**. Qwen judges nothing, and you don't label anything.
+`main.py` against `start.py`, on about 125 questions made from **your own messages**. Qwen judges nothing, and you don't label anything.
+
+| Name | What it is |
+|---|---|
+| `main.py` | your stack with your transport model |
+| `start.py` | your stack with the evidence bar and the pickers |
 
 ```bash
 python truth-test/run.py
+python truth-test/run.py --all
 ```
+
+`--all` also tests the small switches, and takes longer. At night she does that one.
 
 You don't have to start it: in autonomous mode she runs it by herself, and shows the score on her morning page.
 
@@ -19,6 +27,7 @@ Rules find lines where you were very clear, and turn them into questions.
 | "i hate soda" | what do you think about soda? | that line |
 | "i bought a camera" | what did you buy? | that line |
 | the same, in July | what did you buy in july 2025? | only lines from July |
+| "i hate soda" | do you like soda? | a line that says no |
 | nothing about opera, ever | what do you think about opera? | "not sure" |
 
 See them all: `python truth-test/run.py --show`
@@ -27,13 +36,14 @@ See them all: `python truth-test/run.py --show`
 
 One thing is changed at a time:
 
-- old Winter against the new engine
-- 1 round against 3
-- 1 vote against 3
-- probability stasis on or off
-- my first guesses against points learned from your messages
-- with Qwen or without him
-- Qwen 9B against 4B
+- `main.py` against `start.py`
+- **every part of your stack switched off once:** gradient, 60/40, PageRank, Hopscotch, cabinet, stasis, and the "is it about you" check. Without Qwen, so it's only about your stack
+- your whole stack against only a part of it, like in v9
+- with and without the evidence shown to Qwen
+- with and without the self-check
+- with Qwen or without him, and Qwen 9B against 4B
+
+With `--all` also: 1 round, 3 votes, stasis for every line, learned points, one source counts once, past wins, the tiny judge, without the v8 fixes, and your notes too.
 
 ## The four boxes
 
@@ -44,19 +54,28 @@ One thing is changed at a time:
 | wrong | surely wrong: another month, or about something else |
 | not sure | she said so herself |
 
-**For a sharper answer:** attach `truth-test/results/sheet.txt` to your chat with Claude. It has the "can't tell" lines, without saying who found them. You get marks back, like `1a 4b`:
+**For a sharper answer:** attach `truth-test/results/sheet.txt` to your chat with Claude. It has the "can't tell" lines from your messages, without saying who found them. Lines from your notes are never on it. You get marks back, like `1a 4b`:
 
 ```bash
 python truth-test/run.py --marks "1a 4b"
 ```
 
+## Where it went wrong
+
+For every question that `start.py` missed, the table says where the right line got stuck: never found, read but not in her best 6, or in her best 6 but not picked. So you know what to fix: the search, the order or the pick.
+
+## The online picker
+
+`python truth-test/run.py --online` also tests every online picker you put a key in for: alone, and together with Qwen. The questions and the best 6 chat lines go there, never your notes. She never does this by herself at night.
+
 ## What stays on
 
 Only what **clearly** helps. A small lead can be luck, so it doesn't count.
 
-- Old against new: luck may only make a gap like that 1 time in 20.
-- The switches: 1 time in 100, because there are 5 of them.
-- The 3 rounds always stay. That's your rule, so only you can turn it off.
+- `main.py` against `start.py`: luck may only make a gap like that 1 time in 20.
+- The switches: 1 time in 180 or less, because there are many of them.
+- A switch that wasn't tested stays how it is.
+- The 3 rounds and every part of your stack always stay on. She only tells you what the test said, and you decide.
 
 Did she run it by herself? Then nothing is switched until you say **yes** on the morning page.
 

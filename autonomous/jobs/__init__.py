@@ -14,14 +14,15 @@ class Note:
     quotes: list = None            # [(address, words)] every real line it shows
     question: str = ""             # a question for you, if it has one
     used: list = None              # what not to bring up again
+    prompts: list = None           # the prompter: [{"form", "title", "text"}], ready to copy
 
     def __post_init__(self):
-        self.quotes, self.used = list(self.quotes or []), list(self.used or [])
+        self.quotes, self.used, self.prompts = list(self.quotes or []), list(self.used or []), list(self.prompts or [])
 
 
-from jobs import curious, this_day, connect, patterns, checkup  # noqa: E402
+from jobs import curious, prompter, this_day, connect, patterns, ideas, checkup  # noqa: E402
 
-JOBS = [curious, this_day, connect, patterns, checkup]
+JOBS = [curious, prompter, this_day, connect, patterns, ideas, checkup]
 
 
 def quote(m, n=150):

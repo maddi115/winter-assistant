@@ -1,0 +1,38 @@
+{
+  "why": "truth test 2026-12-24, 100 questions",
+  "rounds": 3,
+  "votes": 1,
+  "stasis": false,
+  "once": false,
+  "wins": false,
+  "notes": true,
+  "fixes": true,
+  "judge": {},
+  "learned": {},
+  "bars": [
+    [
+      0,
+      3,
+      0,
+      0
+    ],
+    [
+      4,
+      6,
+      6,
+      12
+    ],
+    [
+      7,
+      8,
+      30,
+      50
+    ],
+    [
+      9,
+      10,
+      10,
+      17
+    ]
+  ]
+}

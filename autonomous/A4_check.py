@@ -20,6 +20,6 @@ def quotes(note, wheel):
         marks = wheel.check(Claim("", (Pick(addr, words),))).picks[0]
         if not any(m.check == "T1" and m.result == MATCH for m in marks) or any(m.result == NO_MATCH for m in marks):
             return None
-    if any(m.result == NO_MATCH for m in wheel.check(Claim("", screen="\n".join([note.title, *note.lines, note.question]))).marks):
+    if any(m.result == NO_MATCH for m in wheel.check(Claim("", screen="\n".join([note.title, *note.lines, note.question, *(p["text"] for p in note.prompts)]))).marks):
         return None                                        # something private
     return note

@@ -1,5 +1,6 @@
 """A1 - is this a good time? She only works when you're away and the PC is free. Rules only."""
 import os
+import re
 import time
 from pathlib import Path
 
@@ -11,7 +12,7 @@ AWAY = 10 * 60                     # seconds without a message from you
 BUSY = 50                          # % the graphics card may be used by something else, like a game
 ROOM = 6500                        # MB Qwen needs, if he isn't loaded yet
 PROGRAMS = ("main.py", "winter.py", "chat.py", "test_brain.py", "test_joined.py", "test_dory.py", "test_code.py", "test_answers.py",
-            "setup_brain.py", "llama-server", "score_coding.py", "score_chat.py", "run.py")
+            "setup_brain.py", "llama-server", "score_coding.py", "score_chat.py", "run.py", "homework.py")
 
 
 def last_message(trails):
@@ -35,11 +36,23 @@ def other_programs(proc="/proc", more=()):
             continue
         names = [Path(x).name for x in parts[:3] if x]
         if names and names[0] == "llama-server":
-            found.append(names[0])
+            if not from_ollama(p.parent, parts[0]):          # Ollama's own one is Qwen himself
+                found.append(names[0])
         elif names and names[0].startswith("python") and ours(p.parent, parts[1:3]):
             found += [n for n in names if n in PROGRAMS]
             found += ["/".join(Path(x).parts[-2:]) for x in parts[1:3] if x and Path(x).name in more and Path(x).name not in PROGRAMS]
     return sorted(set(found))
+
+
+def from_ollama(process, program):
+    """Newer Ollama versions run Qwen in a program that's called llama-server too, just like Dory's."""
+    if "ollama" in program.lower():
+        return True
+    try:
+        parent = re.search(r"^PPid:\s*(\d+)", (process / "status").read_text(), re.M)[1]
+        return "ollama" in (process.parent / parent / "cmdline").read_bytes().decode(errors="replace").lower()
+    except (OSError, TypeError):
+        return False
 
 
 def ours(process, args):

@@ -34,16 +34,29 @@ class Kit:
     messages: list = field(default_factory=list)      # Maddi's messages, oldest first
     diary: object = None               # () -> her diary notes, newest last
     now: object = datetime.now
+    notes: list = field(default_factory=list)         # Maddi's notes, cut into pieces (Piece)
+    facts: object = None               # what's true right now (facts.py)
     talk: object = None                # your short lines (talk/C1_kinds.py), so a typo like "hellop" is noticed
+
+    log: object = None                 # the step log, with the pick history
 
     @property
     def private(self):
         return self.config.private_topics
 
 
-from toolbox import K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary  # noqa: E402
+@dataclass(frozen=True)
+class Piece:
+    """A piece of one of your notes."""
+    addr: str
+    text: str
+    heading: str
+    path: str
 
-TOOLS = [K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary]
+
+from toolbox import K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary, K10_notes, K11_facts, K12_ideas, K13_picks  # noqa: E402
+
+TOOLS = [K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary, K10_notes, K11_facts, K12_ideas, K13_picks]
 
 
 def from_message(about, text):
@@ -68,6 +81,8 @@ def by_address(text):
 def by_rules(text, kit=None, before=""):
     """(tool, what to look for), or (None, '')"""
     q = classify.norm(text).rstrip("? ").strip()
+    if kit is not None and kit.facts and kit.facts.asked(text):       # you told her this one, so nothing has to be searched
+        return K11_facts, text
     for t in TOOLS:
         about = t.match(q, text, before)
         if about is not None and (about or not t.NEEDS):
@@ -84,4 +99,4 @@ def use(tool, kit, about):
 
 
 def listing():
-    return "\n".join(f"   {t.ADDRESS}  {t.SAYS}" for t in TOOLS)
+    return "\n".join(f"   {t.ADDRESS:3}  {t.SAYS}" for t in TOOLS)

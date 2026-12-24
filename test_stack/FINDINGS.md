@@ -1,6 +1,6 @@
 # Findings and comparisons
 
-*Last updated: 2026-12-23, v4*
+*Last updated: 2026-12-24, v10.1*
 
 The scores below are from tests with a shaky judge, so they're hints. The truth test (`python truth-test/run.py`) replaces them: it uses rules instead of a judge.
 
@@ -12,9 +12,13 @@ The scores below are from tests with a shaky judge, so they're hints. The truth 
 | "how do you feel about pizza?" found "i feel you" | `brain/thalamus.py`: the word search used "feel" and "opinion" as the topic | Only "pizza" is searched now |
 | "The only yogurt I eat is." | You sent it in two messages | `healing/H1_finish.py` puts the second one behind it |
 | One-word messages can't be found ("kombucha") | Winter's importer leaves them out | `H1` reads them from your real chat file |
-| "hello" got "Oh helga..." | Winter's importer leaves out one-word messages, so all your real hellos were missing | `talk/C1_kinds.py` takes them from the chat file |
-| "bow wow" got "Wow u like getting scammed" | Any line that shared one word could be a reply | `talk/C2_nothing_new.py`: a reply may not bring up something new |
+| "hello" got a line to someone else | Winter's importer leaves out one-word messages, so all your real hellos were missing | `talk/C1_kinds.py` takes them from the chat file |
+| "bow wow" got a line that only had "wow" in it | Any line that shared one word could be a reply | `talk/C2_nothing_new.py`: a reply may not bring up something new |
 | Typing `k4` was small talk | `S1_route.py` only knew whole sentences | A typed address runs the tool |
+| "do you like soda or something" was soda against something | Winter's own rule for "this or that" takes every "or" as a choice. `S0_question.py` takes the loose words off first | "did you go to the beach or something" could even get "Something, for sure" |
+| "**so** do you like soda" didn't use your stack | `brain/thalamus.py` only saw a question if it came first. With any word in front it was small talk | `S0` finds the question behind "so", "hey", "ok but" and 100 others |
+| "do you like soda tho" was about "tho" | `answer_checker.py` takes the last word as the topic | `S0` takes "tho", "bro" and "lol" off the end |
+| "whens your bday" got a hello | `talk/C1_kinds.py`: "bday" looked like a typo of "gday" | A message with a question word in it has no small talk typos |
 | "how are you" searched all your messages | `S1_route.py`: every "you" was a question about you | It's small talk now |
 | "on july 15" wasn't a date | `brain/thalamus.py` only knew whole months | It knows single days |
 | "how many times did i say lol" missed most of them | It only counted what Winter keeps, and she leaves out one-word messages | The tools count every message in the file now |
@@ -28,7 +32,7 @@ The scores below are from tests with a shaky judge, so they're hints. The truth 
 1. **Pulling from many searches and picking the best works.** The brain finds 63 right memories. The best single search finds 46.
 2. **The 3-vote picker helps.** Adding it to the brain gives 71, the best score so far.
 3. **The reranker matters most.** Without it, the brain drops from 63 to 41.
-4. **The cabinet and stasis formula made no clear difference.** They stay off for now.
+4. **The cabinet and stasis formula made no clear difference** in that small test. Since v10 your cabinet and your stasis gate are on anyway: it's your stack, and the truth test shows what each part is worth.
 5. **Turning everything on isn't best.** The whole design together scored 63, below the brain with only 3 votes added (71).
 6. **The judge is shaky,** so these are good hints, not proof.
 
@@ -153,6 +157,54 @@ Setup: The first build stopped after 48 minutes because an older compiler (g++ 9
 ---
 
 ## The log of the first tests
+
+## Problems found, and what it was
+
+| Date | What you saw | What it was |
+|---|---|---|
+| 2026-12-23 | "llama-server is open in another window", but nothing was | Newer Ollama versions run Qwen in a program called `llama-server`. She thought it was Dory. Fixed in v5.1 |
+| 2026-12-23 | Reading the notes hung for 15 minutes, without a counter | For every note she looked on the disk if all the other notes were still there. A Windows drive is slow at that from Ubuntu. Now she looks once. Fixed in v6.1 |
+| 2026-12-23 | Reading the notes got slower and slower at the end | Some files hold data or code: pieces of tens of thousands of characters without a space. The model got all of it. Now those are left out, and one piece is 2,000 characters at most. Fixed in v7.1 |
+| 2026-12-24 | "Object of type Pick is not JSON serializable" at the end of the truth test | In one version your notes may answer too. When a note won, the blind sheet couldn't be saved. The score was already saved by then. Fixed in v7.2, and lines from your notes never go on that sheet |
+| 2026-12-24 | "what did you buy?" got a line with "buy" in it, about someone else | She looked for the word "buy", and you typed "bought". Fixed in v8 |
+| 2026-12-24 | "any projects u working on?" got a line that only said she's working on it | Nothing checked if a line says something. She does that herself now. Fixed in v10 |
+| 2026-12-24 | Half sentences in an answer | Only a few kinds of cut-off sentences were known, and one without a second half was still shown. Fixed in v10 |
+| 2026-12-24 | A saved AI chat from a note was used as your words | Notes were never checked for that. Fixed in v10 |
+| 2026-12-24 | The engine used only a part of your stack | My mistake. The 60/40 ranker, Hopscotch, the "only about myself" check and your stasis gate were left out, and I hadn't told you. Since v10 all of it is on the pile |
+| 2026-12-24 | 3 things you never talked about got a random line | The words of the question matched a little, and that was enough. Now a word you never used needs a really good line. Fixed in v8 |
+
+## Your 60/40 ranker as evidence (public chats, 2026-12-24)
+
+1,328 questions about what one person said, on public chats. No reranker and no AI, only the search.
+
+| Which line comes first? | Right one first | In the best 6 |
+|---|---|---|
+| Vector alone | 15% | 40% |
+| Gradient alone | 36% | 45% |
+| Vector + gradient, merged | 30% | 59% |
+| **Your 60/40 ranker on top** | **44%** | **69%** |
+
+That's not luck (218 questions better, 37 worse). So it belongs in the evidence. These aren't your own messages, so on your PC the numbers will be different.
+
+## v8 on your own messages (2026-12-24)
+
+| 100 questions | Right | Wrong | Not sure |
+|---|---|---|---|
+| `main.py` | 46 | 9 | 10 |
+| `start.py`, v7.1 | 53 | 4 | 9 |
+| **`start.py`, v8** | **64** | **1** | 6 |
+
+In 23 of 36 misses a right line was already in her best 6, but not picked. That's why v9 can use a stronger picker. These questions were seen before v8 was built, so the size of the jump isn't proven.
+
+## The first real score (v7.1, 2026-12-24)
+
+100 questions from your own messages. "With reading" = Claude also read the lines the rules can't judge. He could see which version gave which answer, so it isn't a blind check.
+
+| | Right | Wrong | Right, with reading |
+|---|---|---|---|
+| `main.py` | 46 | 9 | about 54 |
+| `start.py` | 53 | 4 | about 67 |
+| `start.py` without Qwen | 53 | 1 | - |
 
 <details><summary>Every early score, and what we learned from it</summary>
 

@@ -1,0 +1,15 @@
+title: Is it worth building?
+words: any
+
+I have an idea. These are my own words, copied from old chats:
+
+{lines}
+
+Help me find out if it's worth building. Do this in order:
+1. Say my idea back to me in one sentence. If it isn't clear, ask me first.
+2. Does it exist already? Name the closest ones, with a link.
+3. What do those do badly, that mine could do better?
+4. Give me 3 ways to test it this week for free, before I build anything.
+5. Say it honestly: go, change it, or drop it. And why.
+
+Rules: short steps and plain words. Only free or very cheap things. Don't make up facts about me. If you don't know something, say so.

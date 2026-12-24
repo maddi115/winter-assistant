@@ -1,15 +1,26 @@
 #!/usr/bin/env python
 """Checks the engine and the tools. No AI, no downloads, only made-up messages.   python decision-model-branch/test_engine.py"""
 import json
+import os
 import re
+import sqlite3
+import subprocess
 import sys
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import ENGINE, ROOT, addresses
 
+import numpy as np
+
+import deeds
+import facts
+from judge import J1_numbers, J2_judge, J4_decide
+from picker import P1_choose
+import ideas
+from learning import L1_like, L2_wins, L3_homework
 import R6_ask
 import S1_route
 import S2_find
@@ -21,8 +32,10 @@ import only_picks
 import pink
 import settings
 import start
+import steplog
 import toolbox.box as box
 import trail
+import T1_quote
 import words
 from adapters.conversation_adapter import ConversationAdapter
 from chat import wheel_on
@@ -31,7 +44,9 @@ from engine import Engine
 from graph_memory.graph_block import GraphMemory
 from healing import H1_finish, H3_why
 from retrieval.evidence_search import EvidenceSearch
+from marks import Pick
 from settings import Settings
+from T5_answer_key import same_question
 from talk import C2_nothing_new
 from storage.evidence_store import EvidenceStore
 from test_stack.answer_checker import CheckedTransport
@@ -40,11 +55,13 @@ from test_stack.joined.chat import join
 from test_stack.joined.test_offline import Reads
 from test_stack.test_brain_offline import CHAT, FAILED, IP, NOW, PASSED, FakeReranker, brain_for, check, run_setup, world
 from tests.test_fixed_tests import quiet
-from toolbox import K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary
+from toolbox import K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary, K10_notes
 from transport import TransportModel
 
 MORE = [("i ate a huge burrito with my cousin", "2025-07-15 18:00:00"), ("black coffee is the only thing i drink at work", "2025-08-19 08:00:00"),
         ("do you like the blue bike?", "2025-07-12 10:00:00"), ("coffee coffee coffee", "2025-09-03 10:00:00")]
+
+P1_choose.KEYS = P1_choose.CHOICE = Path("/nowhere/at/all")       # never the key or the choice of the person who runs this test
 
 
 class Qwen:
@@ -99,13 +116,280 @@ def winter(w, reader, qwen=None, name="k", turns=(), space=None, switches=None, 
     b.keep = {"3 votes"}
     real = CheckedTransport(TransportModel(w.config, EvidenceSearch(b.h.store, w.emb, w.config.evidence_k), llm=qwen))
     store, rag = Store(turns), type("R", (), {"retrieve": lambda s, *a, **k: []})()
-    Winter = start.engine_on(wheel_on(join(ConversationAdapter, lambda *a: b), w.tmp / f"{name}.json"), space or w.tmp / "her", w.tmp / f"trails_{name}", results or w.tmp / "no_results")
+    Winter = start.engine_on(wheel_on(join(ConversationAdapter, lambda *a: b), w.tmp / f"{name}.json"), space or w.tmp / "her", w.tmp / f"trails_{name}", results or w.tmp / "no_results",
+                             w.tmp / f"facts_{name}.db")
     ad = quiet(Winter, store, rag, AI(), transport=real, config=w.config)[0]
     ad.new_bar = pink.quiet
     ad.transport.set = switches or Settings()                # never the switches of the person who runs this test
     ad.transport.wheel.now = NOW
     ad.kit.now = lambda: NOW
     return ad, (lambda x: strip("".join(ad.chat(x)))), store
+
+
+def logged(folder):
+    """Every turn in the step log, as dicts."""
+    db = sqlite3.connect(folder / steplog.FILE)
+    return [{"address": steplog.name(s, t), "question": q, "kind": k, "passed": p, "why": why or None, "picks": json.loads(uses), "you": you,
+             "trail": [a for a, in db.execute("SELECT address FROM steps WHERE session=? AND turn=? ORDER BY step", (s, t))]}
+            for s, t, q, k, p, why, uses, you in db.execute("SELECT session, turn, question, kind, passed, why, uses, you FROM turns ORDER BY session, turn")]
+
+
+def what_you_did(w):
+    answer = lambda out: out.split("🧭")[0].split("\n")[0]
+    print("\nWhat you did, and what you never talked about")
+    b = brain_for(w)
+
+    def said(q, on=Settings()):
+        t = S2_find.start(b, q, NOW)
+        S2_find.look(b, t, 1, on)
+        return [b.h.items[h.item]["text"] for h in sorted((h for h in t.hits.values() if "you did it" in h.found), key=lambda h: h.found["you did it"])]
+    check("'what did you buy?' finds 'i bought'", said("what did you buy?") == ["i bought the blue bike"], said("what did you buy?"))
+    check("...only from that month", said("what did you buy in july 2025?") == ["i bought the blue bike"] and said("what did you buy in august 2025?") == [])
+    went = S2_find.start(b, "what did you buy?", NOW)
+    new = S2_find.look(b, went, 1)
+    b.focus.reranker = Reader({}, 0.01)
+    S3_rank.rank(b, went, new, 1, type("W", (), {"check": lambda s, c: type("V", (), {"result": "ok", "all": []})()})(), {})
+    sure = {b.h.items[x.item]["text"]: x.judged for x in went.hits.values() if x.judged is not None}
+    check("a line that really says it is always worth a look, but it can't win alone", sure["i bought the blue bike"] == S3_rank.SAYS_IT < S4_bar.REST and max(v for k, v in sure.items() if "bought" not in k) == 0.01, sure)
+    check("...and only with the v8 fixes on", said("what did you buy?", Settings(fixes=False)) == [])
+    verb = lambda q: (deeds.asked(q) or ("",))[0]
+    check("it knows when you ask what they did", [verb(q) for q in ("where did you go ?", "what are you craving?", "what do you want?", "what did you try?")] == ["go", "craving", "want", "try"])
+    others = ("what do you think about soda?", "what happened with the bike?", "who are you?", "what do you do?", "what did you say about pizza?", "what did you eat with cheese?")
+    check("...and other questions stay the way they were", not any(map(verb, others)), [q for q in others if verb(q)])
+    check("English is a mess, but it knows it", {"tried", "trying", "tries"} <= deeds.forms("try") and "stopped" in deeds.forms("quit") and "grabbed" in deeds.forms("grab") and "baked" in deeds.forms("bake")
+          and "watching" in deeds.forms("watch"), (deeds.forms("grab"), deeds.forms("bake"), deeds.forms("try")))
+    h = type("H", (), {"n_messages": 5, "same": list("abcde"), "allowed": lambda s, t: [True] * 5, "_unique": lambda s, x, k: x[:k],
+                       "items": [{"text": x} for x in ("we buy snacks", "u bought it", "just bought a lamp", "i bought", "did i buy that?")]})()
+    t = type("T", (), {"clean": "what did you buy ?", "sims": {"meaning": [0.9] * 5}})()
+    check("what you did comes first, then 'i bought' without a thing, then 'we buy'. Never someone else, never a question", deeds.find(h, t) == [2, 3, 0], deeds.find(h, t))
+
+    h.items[0]["text"], t.clean = "play chess online", "what do you play?"
+    check("'play chess' isn't you saying that you play", deeds.find(h, t) == [])
+
+    def heard(q, on=Settings()):
+        t = S2_find.start(b, q, NOW)
+        S2_find.look(b, t, 1, on)
+        return not t.never_heard
+    check("a word you never used is noticed, one you did use isn't", not heard("what do you think about marathons?") and heard("what do you think about pizzas?") and heard("what do you think about valorant?"))
+    check("...a word from your notes counts too, if your notes are in the fight", heard("what do you think about packs?") and not heard("what do you think about packs?", Settings(notes=False)))
+    check("...and it's only for 'what do you think about', and only with the v8 fixes", heard("what happened with the marathon?") and heard("what do you think about marathons?", Settings(fixes=False)))
+    ad, say, _ = winter(w, Reader({"random chat number six": 0.7}), Qwen([1]), "nh1")
+    check("a line about something else isn't an answer to that", "number six" not in answer(say("what do you think about marathons?")))
+    ad, say, _ = winter(w, Reader({"random chat number six": 0.95}), Qwen([1]), "nh2")
+    check("...unless it's really good: maybe you used another word for it", "number six" in answer(say("what do you think about marathons?")))
+    qwen = Qwen([1])
+    ad, say, _ = winter(w, Reader({"bought the blue": 0.7, "getting a blue": 0.65, "the shop on": 0.6}), qwen, "mo1")
+    out = say("what did you buy in july 2025?")
+    asked = " ".join(m["content"] for a in qwen.asked for m in a if "Question:" in m["content"])
+    check("the pickers can't see dates, so they aren't asked about one", "Question: what did you buy?" in asked and "july" not in asked and "bought the blue bike" in answer(out), (asked[:300], out))
+
+
+def the_pickers(w):
+    answer = lambda out: out.split("🧭")[0]
+    print("\nP. Who picks: Qwen, MiniMax or Span-02")
+    import urllib.error
+    import add_key
+    from picker import P2_minimax as M, P3_span as Sp
+    P, line = P1_choose, S5_pick.SHAPE
+    ask = lambda text="Question: what did @viewer1 buy?\n\n[1] @viewer2 i bought a lamp\n[2] thanks @viewer1": [{"role": "system", "content": "Which ones?"}, {"role": "user", "content": text}]
+    sent = []
+
+    class Net:                                               # a stand-in service
+        NAME, KEY, JOBS, PRICE = "MiniMax M3", M.KEY, ("line", "tool", "check"), M.PRICE
+        def __init__(self, say=None): self.say = say if say is not None else {"pick": [2]}
+        def ask(self, key, messages, schema, job, send=None):
+            sent.append((key, messages, job))
+            if isinstance(self.say, Exception):
+                raise self.say
+            if job == "check":
+                return {"check": [1] * len(re.findall(r"(?m)^\[\d+\] ", messages[-1]["content"]))}, (100, 5)
+            return self.say, (400, 10)
+    log = steplog.StepLog(w.tmp / "picks")
+    def one(say=None, local="qwen", topics=("knee",), **k):
+        sent.clear()
+        q = Qwen([1]) if local == "qwen" else local
+        return P.Picker(q, "minimax", topics, k.pop("log", log), key=k.pop("key", "test-key-1234567890"), service=Net(say), **k), q
+
+    p, q = one()
+    check("the online picker picks, Qwen isn't asked", json.loads(p.chat_json(ask(), line)) == {"pick": [2]} and not q.asked and P.who(only_picks.OnlyPicks(p)) == "MiniMax M3")
+    out = sent[0][1][1]["content"]
+    check("@names never go online, and the same person stays the same person", "viewer" not in out and out == "Question: what did @a buy?\n\n[1] @b i bought a lamp\n[2] thanks @a", out)
+    for name, text in {"a private topic": "Question: how is it?\n\n[1] my knee hurts", "a password": "Question: x\n\n[1] my password: hunter2 dont lose it", "a key": "Question: x\n\n[1] sk-abcdefgh12345678"}.items():
+        p, q = one()
+        p.chat_json(ask(text), line)
+        check(f"{name} never goes online: Qwen picks", not sent and len(q.asked) == 1 and "private" in p.last["why"], p.last)
+    p, q = one()
+    with P.offering(only_picks.OnlyPicks(p), ["0x02:0001"], notes=True):
+        p.chat_json(ask(), line, temperature=0.7)
+        p.chat_json(ask(), line, temperature=0.7)
+        check("a line from a note is on the list: all of it stays here, for every vote", not sent and len(q.asked) == 2 and "notes" in p.last["why"])
+    p.chat_json(ask(), line)
+    check("...and the next question may go online again", len(sent) == 1)
+
+    p, q = one({"pick": [1, "i made this up", 2.5, True], "story": "once upon a time"})
+    check("it writes something too: only the numbers come through", json.loads(p.chat_json(ask(), line)) == {"pick": [1]})
+    for name, bad in {"a story": {}, "words": {"pick": "the second one"}, "a list": [2]}.items():
+        p, q = one(bad)
+        check(f"it answers with {name}: Qwen picks this one", json.loads(p.chat_json(ask(), line)) == {"pick": [1]} and len(q.asked) == 1 and not p.off and not p.wait, p.last)
+    p, q = one(P.Trouble("there are no credits left", True))
+    p.chat_json(ask(), line)
+    p.chat_json(ask(), line)
+    check("no credits: Qwen takes over, and it isn't tried again and again", len(sent) == 1 and len(q.asked) == 2 and "credits" in p.last["why"])
+    p, q = one(P.Trouble("no internet, or it didn't answer"))
+    p.chat_json(ask(), line)
+    p.chat_json(ask(), line)
+    first = len(sent)
+    p.wait = 0
+    p.chat_json(ask(), line)
+    check("no internet: Qwen takes over, and she tries again after a minute", (first, len(sent), len(q.asked)) == (1, 2, 3))
+    p, q = one(local=None)
+    check("Qwen isn't there: the online one still works", json.loads(p.chat_json(ask(), line)) == {"pick": [2]})
+    p, q = one(P.Trouble("x"), local=None)
+    check("...and nobody there is no crash, the evidence decides", S5_pick.pick("q", ["a", "b"], p, "viewer1") == (S5_pick.SILENT, []))
+    p, q = one(P.Trouble("x"), strict=True)
+    check("in the truth test Qwen never quietly takes its place", raises(lambda: p.chat_json(ask(), line), P.Trouble) and raises(lambda: p.chat_json(ask(), line), P.Trouble) and not q.asked)
+    p, q = one(P.Trouble("gone", True), strict=True)
+    check("...also not at the second try", raises(lambda: p.chat_json(ask(), line), P.Trouble) and raises(lambda: p.chat_json(ask(), line), P.Trouble) and not q.asked)
+    old, P.LIMIT = P.LIMIT, 0.0001
+    p, q = one()
+    p.chat_json(ask(), line)
+    P.LIMIT = old
+    check("today's money is used up: Qwen picks", not sent and "limit" in p.last["why"] and log.spent_today() > 0.0001, (p.last, log.spent_today()))
+
+    # what MiniMax gets and says
+    got = {}
+    def send(url, key, body):
+        got.update(url=url, key=key, body=body)
+        return {"choices": [{"message": {"content": 'Sure! ```json\n{"pick": [2]}\n```'}}], "usage": {"prompt_tokens": 400, "completion_tokens": 9}, "base_resp": {"status_code": 0}}
+    said = M.ask("k", ask(), line, "line", send)
+    check("MiniMax: thinking is off, there's no room for a story, and the number is found", said == ({"pick": [2]}, (400, 9)) and got["body"]["thinking"] == {"type": "disabled"} and got["body"]["max_completion_tokens"] <= 60
+          and got["url"].startswith("https://api.minimax.io/") and "k" not in json.dumps(got["body"]).split('"'), got)
+    for code, why in ((1004, "key"), (1008, "credits"), (1002, "busy")):
+        e = raises(lambda: M.ask("k", ask(), line, "line", lambda *a: {"base_resp": {"status_code": code}}), P.Trouble)
+        check(f"MiniMax says {code}: you hear why", why in str(e) and e.off == (code != 1002), e)
+    real = M.urllib.request.build_opener
+    class Down:
+        def __init__(self, e): self.e = e
+        def open(self, *a, **k): raise self.e
+    says = lambda e: (setattr(M.urllib.request, "build_opener", lambda *a: Down(e)), raises(lambda: M.post("https://x", "SECRETKEY", {}), P.Trouble))[1]
+    try:
+        errors = [says(urllib.error.HTTPError("https://x", c, "SECRETKEY", {}, None)) for c in (401, 402, 429, 500)] + [says(TimeoutError("SECRETKEY")), says(urllib.error.URLError("SECRETKEY"))]
+    finally:
+        M.urllib.request.build_opener = real
+    check("every problem has a short reason, and your key is never in it", all(errors) and not any("SECRET" in str(e) for e in errors) and [e.off for e in errors] == [True, True, False, False, False, False], [str(e) for e in errors])
+    check("your key never follows a detour to another address", M._NoDetour().redirect_request(None, None, 302, "", {}, "https://other") is None)
+
+    # Span-02
+    def span(p):
+        def send(url, key, body):
+            got.update(url=url, body=body)
+            return {"answers": {"pick": {"choice": "x", "probabilities": p}}, "usage": {"input_tokens": 300, "output_tokens": 0}}
+        return Sp.ask("k", ask(), line, "line", send)
+    check("Span-02 gets every line as a choice, and 'none' too", span({"1": .1, "2": .85, "none": .05}) == ({"pick": [2]}, (300, 0)) and got["body"]["questions"]["pick"]["criteria"].keys() == {"1", "2", "none"}
+          and got["body"]["state"]["asked"] == "Question: what did @viewer1 buy?", got["body"])
+    check("...none is none, and two good ones are two", span({"1": .2, "2": .3, "none": .5})[0] == {"pick": []} and span({"1": .5, "2": .4, "none": .1})[0] == {"pick": [1, 2]})
+    check("...nonsense is trouble, never a guess", bool(raises(lambda: span({}), P.Trouble)) and bool(raises(lambda: span({"9": 1.0}), P.Trouble)))
+    p = P.Picker(Qwen([1]), "span", key="x" * 20)
+    p.chat_json(ask("[1] how [2] many"), S1_route.MENU)
+    check("choosing a tool needs words too, so Qwen does that for Span-02", p.last["who"] == "Qwen" and "kind of pick" in p.last["why"])
+
+    # the key
+    env, choice = w.tmp / "keys.env", w.tmp / "choice.json"
+    env.write_text("OTHER=stays\n# note\n")
+    run = lambda *yes, say=None, a=("minimax",): quiet(add_key.main, list(a), lambda _: yes[0], lambda _: yes[1], env, choice, Net(say))
+    key = "sk-api-made-up-key-000111222333"
+    code, shown = run("no", key)
+    check("you say no: nothing is asked, sent or saved", code == 1 and "stays\n# note\n" in env.read_text() and key not in env.read_text() and P.chosen(choice) == "")
+    code, shown = run("yes", key, say=P.Trouble("the key isn't right", True))
+    check("a wrong key isn't saved", code == 1 and key not in env.read_text() and "isn't right" in shown)
+    sent.clear()
+    code, shown = run("yes", f"  {key} \n")
+    check("a good key is tried with made-up lines, saved, and picks from now on", code == 0 and P.key_of("minimax", env) == key and P.chosen(choice) == "minimax" and "It works" in shown and "lamp" in str(sent), shown)
+    check("...it's never on screen, only you can read the file, and the rest of it stays", key not in shown and env.stat().st_mode & 0o777 == 0o600 and env.read_text().startswith("OTHER=stays\n# note\n"), oct(env.stat().st_mode))
+    run("yes", "", a=("minimax", "--delete"))
+    check("you can delete it again", P.key_of("minimax", env) == "" and P.chosen(choice) == "" and "OTHER=stays" in env.read_text())
+    check("both files stay off GitHub", {".env", "picker.json"} <= set((ENGINE / ".gitignore").read_text().split()))
+
+    # in the chat
+    qwen = Qwen([1])
+    ad, say, _ = winter(w, Reader({"fell off": 0.7, "bought the blue": 0.72}), qwen, "pk1", switches=Settings(notes=False))
+    ad.picker.name, ad.picker.service, ad.picker.key, ad.picker.both = "minimax", Net(), "x" * 20, False
+    sent.clear()
+    out = say("what happened with the bike?")
+    check("in the chat: it picks from your real lines, and you see who picked and what it cost", [j for *_, j in sent] == ["line"] and not qwen.asked and "MiniMax M3 picked" in out and "410 tokens · $" in out and "blue bike" in answer(out), (sent, out))
+    check("...and it sees the evidence behind every line", all("(evidence " in x and " found by " in x for x in sent[0][1][-1]["content"].split("\n\n")[1].split("\n")), sent[0][1][-1]["content"])
+    out = say("k13")
+    check("k13 shows what was picked, with its address", "MiniMax M3 → 0x01:" in out and "what happened with the bike?" in out and "410 tokens" in out and "1 pick," in out, out)
+    check("...and it's no answer about you: only the question is kept, never your lines", b"blue bike" not in (w.tmp / "trails_pk1" / steplog.FILE).read_bytes())
+    check("you can ask for it in words", all(box.by_rules(x, ad.kit)[0] is box.TOOLS[-1] for x in ("pick history", "what did minimax pick?", "how much did minimax cost?")))
+    keep, P.CHOICE = P.CHOICE, w.tmp / "chat_choice.json"
+    keep_keys, P.KEYS = P.KEYS, w.tmp / "chat.env"
+    try:
+        check("/picker tells who picks and what goes online", "MiniMax M3 picks the numbers, alone" in say("picker") and "Never your notes" in say("picker"))
+        check("/picker qwen: everything stays here again", "stays on this PC" in say("picker qwen") and not ad.picker.service and P.chosen() == "" and (sent.clear(), say("what happened with the bike?"), sent)[2] == [])
+        check("/picker span without a key: she tells you where to put it in", "has no key yet" in say("picker span") and not ad.picker.service)
+        check("/picker nonsense changes nothing", "I know these" in say("picker banana"))
+    finally:
+        P.CHOICE, P.KEYS = keep, keep_keys
+    before = len(ad.log.picks(99))
+    out = say("sk-api-abcdefgh1234567890xyz")
+    check("you paste a key in the chat: it isn't saved or sent", "looks like a key" in out and b"abcdefgh1234567890" not in b"".join(f.read_bytes() for f in (w.tmp / "trails_pk1").iterdir()) and len(ad.log.picks(99)) == before)
+    qwen = Qwen([1])
+    fresh = world()                                          # with its notes as they were
+    quiet(run_setup, fresh)
+    ad, say, _ = winter(fresh, Reader({"ike plans": 0.75, "fell off": 0.72}), qwen, "pk2")
+    ad.picker.name, ad.picker.service, ad.picker.key, ad.picker.both = "minimax", Net(), "x" * 20, True
+    sent.clear()
+    out = say("what happened with the bike?")
+    check("one of your notes is on the list: nothing is sent, Qwen picks alone, also when both pick", not sent and qwen.asked and "notes stay on this PC" in out, (len(sent), len(qwen.asked), [(x["text"][:40], x["kind"]) for x in ad.brain.h.items if x["kind"] == "note"], out))
+
+
+def raises(f, kind):
+    try:
+        f()
+    except kind as e:
+        return e
+    return None
+
+
+def the_judge(w):
+    answer = lambda out: out.split("🧭")[0].split("\n")[0]
+    print("\nJ. The tiny judge")
+    b = brain_for(w)
+    t = S2_find.start(b, "what happened with the bike?")
+    S2_find.look(b, t, 1)
+    for n, h in enumerate(sorted(t.hits.values(), key=lambda h: h.item)):
+        h.judged = 0.2 + 0.03 * n
+    hits = list(t.hits.values())
+    numbers = J1_numbers.table(b, t, hits)
+    check("one number for each clue, for every line", numbers.shape == (len(hits), len(settings.JUDGE)) and J1_numbers.NAMES == settings.JUDGE and np.isfinite(numbers).all())
+    hits = [h for h in hits if b.h.items[h.item]["kind"] == "message" and not b.h.items[h.item]["text"].endswith("?")]
+    check("only lines that may be the answer get a %", set(J2_judge.order(b, t, J2_judge.START)) == {h.item for h in t.hits.values() if not b.h.items[h.item]["text"].strip().endswith("?")} and set(J2_judge.order(b, t, J2_judge.START, False)) == {h.item for h in hits}, [b.h.items[h.item]["text"][-30:] for h in t.hits.values() if h.item not in J2_judge.order(b, t, J2_judge.START)])
+    p = J2_judge.order(b, t, J2_judge.START, False)
+    check("before any practice: the order of the small reading model. Together 100%", sorted(p, key=lambda i: -p[i]) == [h.item for h in sorted(hits, key=lambda h: -h.judged)] and abs(sum(p.values()) - 1) < 1e-9)
+    check("a broken judge has no opinion", J2_judge.order(b, t, (1.0, 2.0)) == {} and J2_judge.order(b, t, (float("nan"),) * 8) == {})
+    two = [type("H", (), {"item": n, "judged": j})() for n, j in enumerate((0.9, 0.9, 0.2))]
+    check("sure only if it's far ahead and the line really answers", J4_decide.decide({0: .05, 1: .9, 2: .05}, two) == ([two[1], two[0], two[2]], True) and not J4_decide.decide({0: .4, 1: .5}, two)[1]
+          and not J4_decide.decide({2: .95}, two)[1])
+
+    read, q = {"fell off": 0.7, "bought the blue": 0.72}, "what happened with the bike?"
+    long_first = tuple(5.0 if x == "how long it is" else 1.0 if x == "how well it answers" else 0.0 for x in settings.JUDGE)
+    ad, say, _ = winter(w, Reader(read), Qwen(["down"]), "j1", switches=Settings(judge=long_first))
+    out = say(q)
+    check("the judge decides who's first, and it's in the trail", "fell off" in answer(out) and {"J2", "J4"} <= set(ad.path), (ad.path, out))
+    ad, say, _ = winter(w, Reader(read), Qwen(["down"]), "j2")
+    say(q)
+    check("no settings: no judge", "J2" not in ad.path, ad.path)
+    check("it's sure: Qwen isn't asked", (lambda x: (x[1](q), "S5" not in x[0].path and "J4" in x[0].path)[1])(winter(w, Reader({"fell off": 0.95}), Qwen([1]), "j4", switches=Settings(judge=long_first, notes=False))))
+    check("no line has enough evidence: the judge can't change that", "fell off" not in answer(winter(w, Reader({}), Qwen([1]), "j5", switches=Settings(judge=long_first))[1](q)))
+    file = w.tmp / "judge.json"
+    settings.save(Settings(judge=long_first, fixes=False), "t", file)
+    check("its numbers are saved, and a broken one turns it off", settings.load(file) == Settings(judge=long_first, fixes=False)
+          and (file.write_text(file.read_text().replace('"rare words": 0.0', '"rare words": NaN')), settings.load(file).judge)[1] == (), file.read_text())
+    check("she says that it's on", "the tiny judge" in start.turned_on(Settings(judge=long_first)) and "judge" not in start.turned_on(Settings()))
+    res = w.tmp / "judge_res"
+    R6_ask.leave(Settings(judge=long_first), ["the tiny judge + Qwen"], (60, 50, 100), "Clearly better.", "m9", file=w.tmp / "j9.json", results=res)
+    check("she only turns it on after your yes, with the numbers it learned", settings.load(w.tmp / "j9.json").judge == () and R6_ask.answer(True, w.tmp / "j9.json", res).judge == long_first and settings.load(w.tmp / "j9.json").judge == long_first)
 
 
 def the_fight(w):
@@ -125,7 +409,7 @@ def the_fight(w):
     f = at(0.75, 0.7)
     check("it's close: loop again", f.says == S4_bar.AGAIN and f.lead < S4_bar.LEAD, f)
     g = at(0.75, 0.7, 2, last=f)
-    check("winning again after a new way of looking counts", g.winner.points == f.winner.points + 2, (f, g))
+    check("winning again after a new way of looking counts", g.winner.points == f.winner.points + 1 and "won again after looking a new way" in g.winner.why, (f, g))
     g = at(0.75, 0.7, 2, new=[], last=f)
     check("nothing new came in: that doesn't count, and she stops looping", g.winner.points == f.winner.points and g.says == S4_bar.TIE, g)
     check("still close after 3 rounds: a tie, never a coin flip", at(0.7, 0.7, 3).says == S4_bar.TIE)
@@ -157,6 +441,13 @@ def the_switches(w):
                       "not a number": json.dumps(good | {"learned": {k: "x" for k in good["learned"]}}), "endless": json.dumps(good | {"learned": {k: float("nan") for k in good["learned"]}})}.items():
         file.write_text(bad)
         check(f"broken settings ({name}): she still starts, with the first numbers", settings.load(file) == Settings(), settings.load(file))
+    def new_table(first, name):
+        """What a program says on the screen when it makes a new table, like your notes"""
+        code = f"import sys; sys.path[:0] = [{str(ENGINE)!r}, {str(ROOT)!r}]; import {first}; import lancedb, pyarrow; lancedb.connect({str(w.tmp / name)!r}).create_table('t', pyarrow.table({{'a': [1]}}), mode='overwrite')"
+        r = subprocess.run([sys.executable, "-c", code], cwd=w.tmp, capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "LANCEDB_LOG"})
+        return "broke" if r.returncode else r.stdout + r.stderr
+    loud, quiet_ones = new_table("json", "q1"), [new_table("paths", "q2"), new_table("test_stack.setup_brain", "q3")]
+    check("the database's own warnings don't cut through the pink bar", "WARN" in loud and quiet_ones == ["", ""], (loud, quiet_ones))
     check("a bar means something only if it was seen often enough", settings.meant(Settings(bars=((7, 8, 5, 9), (9, 10, 3, 4))), 7) == (5, 9) and settings.meant(Settings(bars=((9, 10, 3, 4),)), 9) is None)
 
     b = brain_for(w)
@@ -171,10 +462,13 @@ def the_switches(w):
     check("learned points: the bar is a chance", abs(f.winner.chance - 1 / (1 + 2.718281828 ** -(S4_bar.logit(0.9) - 1))) < 1e-6 and f.winner.points == round(10 * f.winner.chance), f.winner)
     check("...and the chance decides, not the match", at(0.5, 0.45, Settings(learned=(-9.0, 1.0, 0, 0, 0, 0, 0)), 3).says == S4_bar.NOT_SURE and at(0.5, 0.45, Settings(), 3).says != S4_bar.NOT_SURE)
     check("the evidence never holds the words, only 6 numbers", len(f.winner.evidence) == len(settings.EVIDENCE) == 6 and all(isinstance(x, (int, float)) for x in f.winner.evidence), f.winner.evidence)
-    check("stasis on: it counts instead of 'found in 2 ways'", "found in 2 ways" in at(0.9, 0.5, Settings()).winner.why and any(x.startswith("stasis") for x in at(0.9, 0.5, Settings(stasis=True)).winner.why)
-          and "found in 2 ways" not in at(0.9, 0.5, Settings(stasis=True)).winner.why)
+    v9 = Settings(stack=False)
+    check("without your stack, stasis on: it counts instead of 'found in 2 ways'", "found in 2 ways" in at(0.9, 0.5, v9).winner.why and any(x.startswith("stasis") for x in at(0.9, 0.5, replace(v9, stasis=True)).winner.why)
+          and "found in 2 ways" not in at(0.9, 0.5, replace(v9, stasis=True)).winner.why)
     one = lambda on: S4_bar.count(replace(f.winner, evidence=(0.5, 1, 0, 0, 0, 0.1)), Settings(stasis=on)).points
     check("stasis off: how steady a line is gives no points", (one(False), one(True)) == (4, 2), (one(False), one(True)))
+    one = lambda on: S4_bar.count(replace(f.winner, evidence=(0.5, 1, 0, 0, 0, 0.0), why=["match", "found in 2 ways"]), Settings(once=on))
+    check("one source counts once: 2 searches finding it gives no points", (one(False).points, one(True).points) == (4, 2) and "found in 2 ways" not in one(True).why, (one(False), one(True)))
     check("1 round: she never asks to look again", at(0.75, 0.7, Settings(rounds=1)).says != S4_bar.AGAIN and at(0.1, 0.05, Settings(rounds=1)).says == S4_bar.NOT_SURE)
     S4_bar.ALIKE = old
     order = []
@@ -182,7 +476,7 @@ def the_switches(w):
         t = S2_find.start(b, "what happened with the bike?")
         read = type("R", (), {"scores": lambda s, q, x: (order.append(list(x)), [0.5] * len(x))[1]})()
         b.focus.reranker = read
-        S3_rank.rank(b, t, S2_find.look(b, t, 1), 1, type("W", (), {"check": lambda s, c: type("V", (), {"result": "ok", "all": []})()})(), {}, Settings(stasis=on))
+        S3_rank.rank(b, t, S2_find.look(b, t, 1), 1, type("W", (), {"check": lambda s, c: type("V", (), {"result": "ok", "all": []})()})(), {}, Settings(stasis=on, notes=False))
     check("stasis on: another order of what gets read", len(order) == 2 and order[0] != order[1], order)
 
     lines, seen = ["a", "b", "c", "d"], []
@@ -210,7 +504,7 @@ def the_switches(w):
     check("learned points: the bar shows its %, and what it meant in the test", re.search(r"A █+░* +\d+%", out) and "right 17 of 20 times in the truth test" in out, out)
     check("without a test it never claims that", "truth test" not in winter(w, Reader({"fell off": 0.95}), Qwen(), "sw3")[1]("what happened with the bike?"))
     ad, say, _ = winter(w, Reader({}), Qwen(), "sw4", switches=None)
-    check("she says what's on when she starts", start.turned_on(Settings()) == "3 rounds" and start.turned_on(mine) == "2 rounds, 3 votes, probability stasis, learned points")
+    check("she says what's on when she starts", start.turned_on(Settings()) == "your whole stack, 3 rounds" and start.turned_on(mine) == "your whole stack, 2 rounds, 3 votes, probability stasis, learned points")
 
 
 def the_healing():
@@ -257,14 +551,14 @@ def the_healing():
     ad, say, _ = winter(w, Reader({"greek yogurt": 0.95}), Qwen(), "h2")
     check("she picked the second half: the first one is put in front", answer(say("what yogurt do you eat?")) == "The only yogurt I eat is [1] greek yogurt 0% fat [2].")
     check("...and the first line she picked is still the second half", "greek" in ad.transport.brain.h.store.rows[ad.transport.first]["text"])
-    ad, say, _ = winter(w, Reader({"yogurt": 0.6}), Qwen(), "h3")
-    out = say("do you like yogurt or what")
-    check("Winter's own yes / no answers are healed too", "The only yogurt I eat is [1] greek yogurt 0% fat [2]." in out and "I dont like plain yogurt. [3]" in out and out.count("T1 real words ✓") == 3, out)
+    ad, say, _ = winter(w, Reader({"yogurt": 0.6}), Qwen([1, 2]), "h3")
+    out = say("do you like yogurt?")
+    check("yes / no answers are healed too", "The only yogurt I eat is [1] greek yogurt 0% fat [2]" in out and "I dont like plain yogurt [3]" in out and out.count("T1 real words ✓") == 3, out)
     ad, say, _ = winter(w, Reader({"guilty": 0.95}), Qwen(), "h4")
     out = say("whats your guilty pleasure?")
     check("one word, which Winter doesn't keep: it comes from the real file, with the line", answer(out) == "My guilty pleasure is hot cheetos and [1] kombucha." and "chat_messages.csv line" in out.split("healed")[1].split("\n")[0], out)
     ask = lambda part, name: answer(winter(w, Reader({part: 0.95}), Qwen(), name)[1]("what is it?" if 0 else f"what do you think about {part}?"))
-    check("4 minutes later is a new thought", "salad" not in ask("worst snack", "h5").lower() and "worst snack" in ask("worst snack", "h5").lower(), ask("worst snack", "h5"))
+    check("4 minutes later is a new thought. So it stays half a sentence, and she doesn't show it", "salad" not in ask("worst snack", "h5").lower() and "half a sentence" in ask("worst snack", "h5"), ask("worst snack", "h5"))
     check("a question after it doesn't finish it", "song" not in ask("dream car", "h6"), ask("dream car", "h6"))
     check("a message to someone else doesn't finish it", "hello" not in ask("funniest streamer", "h7"), ask("funniest streamer", "h7"))
     out = ask("camping food", "h11")
@@ -307,7 +601,7 @@ def the_healing():
         for x in first:
             say(x)
         out = say(question)
-        rows = [json.loads(x) for f in (w.tmp / f"trails_y{name}").glob("2*.jsonl") for x in f.read_text().splitlines()]
+        rows = logged(w.tmp / f"trails_y{name}")
         why[name] = (rows[-1].get("why"), out)
     reason("a", "what happened with the bike?", Reader({"fell off": 0.95}))
     reason("b", "what happened with the bike?", Reader({}))
@@ -396,7 +690,9 @@ def the_bar(w):
     ad.new_bar = lambda: Seen(["route"], live=False)
     real = ad.transport.inner.make_bar
     say("do you like coffee?")
-    check("Winter's own search and checker show their steps in the same bar", {"find", "pick", "wheel"} <= set(went) <= set(pink.STEPS["maddi"]) and isinstance(real(), pink.Into)
+    ad.transport.set = Settings(stack=False)
+    say("do you like coffee?")
+    check("the transport model and its checker show their steps in the same bar", {"find", "pick", "wheel"} <= set(went) <= set(pink.STEPS["maddi"]) and isinstance(real(), pink.Into)
           and isinstance(ad.transport.make_bar(), pink.Into), went)
     ad, say, _ = winter(w, Reader({}), Qwen(), "b2")
     sc = Screen()
@@ -457,7 +753,10 @@ def the_rounds(w):
     for n in (1, 2, 3):
         S2_find.look(b, t, n)
         ways.append({s for h in t.hits.values() for s in h.found})
-    check("round 1: meaning and rare words only", ways[0] == {"meaning", "rare words"}, ways[0])
+    check("round 1: your whole stack at once", {"meaning", "rare words", "60/40", "PageRank"} <= ways[0], ways[0])
+    old = S2_find.start(b, "what happened with the bike?")
+    S2_find.look(b, old, 1, Settings(stack=False))
+    check("...and with your stack switched off it's only meaning and rare words, like in v9", {s for h in old.hits.values() for s in h.found} == {"meaning", "rare words"})
     check("round 2 adds the graph", ways[1] - ways[0] and ways[1] - ways[0] <= {"graph", "links", "cabinet"}, ways[1])
     check("round 3 adds what was said around it", "moment" in ways[2] - ways[1], ways[2])
     b.c.private_topics.append("knee")
@@ -525,24 +824,25 @@ def the_engine(w):
     out = say("yo what coffee do u drink")
     check("...and next time it's proven, straight from the answer key", "✅ proven" in out and "S2" not in out.split("trail:")[1].split("\n")[0], out)
 
-    ad, say, store = winter(w, Reads("coffee"), Qwen(), "e9")
+    ad, say, store = winter(w, Reads("coffee", 0.85), Qwen(), "e9")
     out = say("do you drink coffee?")
-    check("yes / no stays with Winter's own rules", "coffee" in out.lower() and "round 1" not in out and "steering wheel" in out, out)
+    check("yes / no is yes against no, with your own rules", "coffee" in out.lower() and "yes against no" in out and "round 1" not in out and "steering wheel" in out, out)
     out = say("do you like quantum physics?")
     check("yes / no with nothing found: not sure, not 'never'", "Not sure" in out and "never" not in out, out)
     ad.transport._loop = lambda *a: 1 / 0
     out = say("what coffee do you drink?")
-    check("the loop breaks: Winter's own way still answers, and it says so", "coffee" in answer(out).lower() and "loop broke" in out, out)
+    check("the loop breaks: the transport model still answers by itself, and it says so", "coffee" in answer(out).lower() and "loop broke" in out, out)
     ad.brain.lazy = type("L", (), {"get": lambda s: None, "problem": "missing"})()
-    check("no reranker: Winter's own way", say("what coffee do you drink?"))
+    check("no reranker: the transport model answers by itself", say("what coffee do you drink?"))
 
     ad, say, _ = winter(w, Reader({"love pineapple": 0.95, "hate pineapple": 0.93}), Qwen([1, 2]), "e10")
     b = ad.transport.brain
     hide = next(i for i, x in enumerate(b.h.items) if "hate pineapple" in x["text"])
     real = S2_find.look
-    def look(brain, t, n):                                   # the searches miss the newer message, only the graph knows it
-        out = [h for h in real(brain, t, n) if h.item != hide]
-        if "graph" not in t.hits.get(hide, type("H", (), {"found": {"graph": 0}})).found or n == 1:
+    def look(brain, t, n, *more):                                # the searches miss the newer message, only the graph knows it
+        called = hide in t.hits                                  # it can only be there already if the fight called it
+        out = [h for h in real(brain, t, n, *more) if h.item != hide]
+        if not called:
             t.hits.pop(hide, None)
         return out
     S2_find.look = look
@@ -560,7 +860,7 @@ def small_talk():
             "sorry": "its ok|np", "youre cute": "ty", "what?": "nvm", "nice": "cool|i see", "no": "i see|its ok", "wow": "damn", "are you there?": "im here", "im back": "wb", "my dog died": "aww",
             "whats the capital of france?": "no idea"}
     lines = [x for v in mine.values() for x in v.split("|")]
-    noise = ["thanks for giving 4k jon", "oh helga", "wow u like getting scammed", "hi jon", "hello zebra", "i want to die lol", "huh", "what do you mean", "you can say that again", "@viewer1 meow",
+    noise = ["thanks for the big lamp bob", "oh viewer7", "wow u like losing at chess", "hi bob", "hello zebra", "i want to die lol", "huh", "what do you mean", "you can say that again", "@viewer1 meow",
              "my therapist is good", "good morning therapist", "i dont know you", "lol sorry", "its ok to cry", "im good at chess", "yes chef"]
     w = world(CHAT + MORE + [(x, f"2025-10-{n % 28 + 1:02d} {10 + n % 9}:{n % 60:02d}:00") for n, x in enumerate(lines + noise)])
     quiet(run_setup, w)
@@ -584,13 +884,13 @@ def small_talk():
     many = [plain(say("hello")) for _ in range(10)]
     check("no lol for bad news", {plain(say("my dog died")) for _ in range(5)} == {"aww"})
     check("not the same hello every time", len(set(many)) >= 4 and all(a != b for a, b in zip(many, many[1:])), many)
-    check("no 'good night' for a hello, and no names", not {"good night", "good morning", "gn", "hi jon", "hello zebra"} & set(many), many)
+    check("no 'good night' for a hello, and no names", not {"good night", "good morning", "gn", "hi bob", "hello zebra"} & set(many), many)
     check("somebody else's words are never used", "howdy" not in ad.transport.talk.short and "howdy" not in many)
-    check("a line that brings up something new doesn't fit", [C2_nothing_new.fits(a, b) for a, b in (("Oh helga...", "hello"), ("Thanks for giving $4k jon.", "k4"), ("Wow u like getting scammed.", "bow wow"),
+    check("a line that brings up something new doesn't fit", [C2_nothing_new.fits(a, b) for a, b in (("Oh viewer7...", "hello"), ("Thanks for the big lamp bob.", "k4"), ("Wow u like losing at chess.", "bow wow"),
           ("pizza is so good", "i ate pizza"), ("what do you mean", "mow"), ("i want to die lol", "want to die"), ("see 2024", "see you"))]
           == [False, False, False, True, True, False, False])
     seen = {plain(say(m)) for m in ("i just sat down", "ok so i was thinking", "guess what happened", "blah blah", "zzz") for _ in range(3)}
-    check("...so she never says one of those", not seen & {"oh helga", "thanks for giving 4k jon", "wow u like getting scammed", "hi jon", "hello zebra"}, seen)
+    check("...so she never says one of those", not seen & {"oh viewer7", "thanks for the big lamp bob", "wow u like losing at chess", "hi bob", "hello zebra"}, seen)
     out = say("whats the capital of france?")
     check("a question she can't know: your own 'no idea', and what she can do", plain(out) == "no idea" and "what I can look up" in out, out)
     q = Qwen()
@@ -629,7 +929,7 @@ def small_talk():
     ad, say, store = winter(w, Reader({}), Qwen([]), "c3")
     out = say("i just sat down on it")
     check("nothing fits: your own 'huh' is the honest answer", plain(out) in ("huh", "what do you mean") and len(ad.transport.llm.llm.asked) == 2, out)
-    rows = [json.loads(x) for f in (w.tmp / "trails_c3").glob("2*.jsonl") for x in f.read_text().splitlines()]
+    rows = logged(w.tmp / "trails_c3")
     check("...and she remembers why", rows[-1].get("why") == "no line fits" and rows[-1]["picks"], rows[-1])
     n = len(store.saved)
     out = [say(x) for x in ("can you write me a poem about a bike?", "tell me a joke", "why is the sky blue")]
@@ -670,8 +970,8 @@ def the_trail(w):
     print("\nThe trail")
     book = addresses()
     check("every address opens a real file", all((ROOT / f).exists() for a, (f, _) in book.items()), [f for f, _ in book.values() if not (ROOT / f).exists()])
-    files = [p for folder in ("decision-model-branch", "decision-model-branch/toolbox", "decision-model-branch/healing", "decision-model-branch/talk", "truth-steering-wheel",
-                              "autonomous", "truth-test") for p in (ROOT / folder).glob("[A-Z][0-9]_*.py")]
+    files = [p for folder in ("decision-model-branch", "decision-model-branch/toolbox", "decision-model-branch/healing", "decision-model-branch/talk", "decision-model-branch/learning", "decision-model-branch/judge", "decision-model-branch/picker", "decision-model-branch/stack", "truth-steering-wheel",
+                              "autonomous", "truth-test") for p in (ROOT / folder).glob("[A-Z][0-9]*_*.py")]
     check("every step has an address", {str(p.relative_to(ROOT)) for p in files} == {f for f, _ in book.values()},
           {str(p.relative_to(ROOT)) for p in files} ^ {f for f, _ in book.values()})
     check("tools and addresses match", all(book[t.ADDRESS][0].endswith(t.__name__.split(".")[-1] + ".py") for t in box.TOOLS))
@@ -681,7 +981,7 @@ def the_trail(w):
     say("what happened with the bike?")
     out = say("trail")
     check("the word trail explains every step, with its file", "S2_find.py" in out and "find messages" in out and "T1_quote.py" in out, out)
-    rows = [json.loads(x) for f in (w.tmp / "trails_t1").glob("2*.jsonl") for x in f.read_text().splitlines()]
+    rows = logged(w.tmp / "trails_t1")
     check("every answer is written down once", len(rows) == 1 and rows[0]["trail"][0] == "S1" and rows[0]["picks"][0].startswith("0x01"), rows)
     ad.trails = Path("/proc/nope")
     check("it can't be written: you still get your answer", "fell off" in say("what happened with the bike?"))
@@ -733,7 +1033,7 @@ def typed(w):
     check("k2 with a folder", "S1_route.py" in say("k2 decision-model-branch") and "no folder called" in say("k2 nope"), say("k2 nope"))
     check("her other parts say what they do", "truth against truth" in say("s4").lower() or "enough evidence" in say("s4"), say("s4"))
     check("...every one of them", all(a in say(a.lower()) and book[1] in say(a) for a, book in addresses().items() if a[0] != "K"))
-    check("a part that isn't there", "no K12" in say("k12") and "tools" in say("k12") and "goes from S1 to S6" in say("s9"), say("s9"))
+    check("a part that isn't there", "no K19" in say("k19") and "tools" in say("k19") and "goes from S0 to S6" in say("s9"), say("s9"))
     check("0x01:0001 still opens a memory", "matches the real file" in say("0x01:0001"))
 
 
@@ -795,6 +1095,247 @@ def the_tools(w):
     check("a tool with a wrong quote is not proven", "✅ proven" not in out and "not proven" in out, out)
 
 
+def your_notes(w):
+    print("\nYour notes")
+    n = world(CHAT + MORE)
+    f = n.tmp / "notes"
+    (f / "food.txt").write_text("things i hate:\n- yogurt with fruit\n- cold soup\n\nfavorites\n\nthe best burrito is at the taco truck on 5th. i go there every friday.\n")
+    (f / "food copy.txt").write_text((f / "food.txt").read_text())
+    (f / "facts.txt").write_text("favorite yogurt = greek yogurt\nfavorite drink: black coffee\nmy password = hunter2\n")
+    july = datetime(2025, 7, 15, 12, tzinfo=timezone.utc).timestamp()
+    os.utime(f / "food.txt", (july, july))                   # the file is from july. That doesn't mean you said it then
+    run_setup(n)
+    q = "what did you say about the burrito?"
+    go = lambda table, qwen=None, name="n1", **k: winter(n, Reader(table), qwen, name, **k)
+    ad, say, store = go({"favorites": 0.7, "best burrito": 0.7, "huge burrito": 0.75}, Qwen([1, 2]))
+    out = say(q)
+    check("a message and a note answer together, each with its own number", "I ate a huge burrito with my cousin [1]. My note food" in out and 'under "favorites": the best burrito is at the taco truck on 5th [2].' in out, out)
+    check("a note is never 'I said', and its file and line are in the evidence", "food" in out.split("[2]  0x")[1].split("\n")[0] and "line 7" in out, out)
+    ad, say, store = go({"favorites": 0.8, "best burrito": 0.8, "huge burrito": 0.75}, Qwen([1, 2]), "n2a")
+    out = say(q)
+    check("nearly the same: your message comes first, because your 60/40 ranker knows it", out.strip().startswith("I ate a huge burrito") and "[2]" in out, out)
+    ad, say, store = go({"favorites": 0.97, "best burrito": 0.97, "huge burrito": 0.5}, Qwen([1, 2]), "n2")
+    out = say(q)
+    check("the note is better: it comes first, and the message is number 2", out.strip().startswith("My note food") and "[1]. And I said: I ate a huge burrito with my cousin [2]." in out and "[2] twitch" in out, out)
+    ad, say, store = go({"favorites": 0.9, "best burrito": 0.9}, Qwen([1]), "n3")
+    say(q)
+    check("that's right on a note", "Saved" in say("that's right") and "proven: you told me" in say(q), "")
+    out = go({"things i hate": 0.9, "yogurt with": 0.95}, name="n4")[1]("what food do you hate?")
+    check("a line that hangs under 'things i hate' is shown with it", 'under "things i hate": yogurt with fruit [1]' in out, out)
+    s = ad.transport.wheel.sources
+    piece = next(p for p in ad.kit.notes if "cold soup" in p.text)
+    screen = lambda x: T1_quote.check(Pick(piece.addr, piece.text), s, x).result
+    check("...without it, the wheel says no: it would say the opposite", screen("My note says: cold soup [1].") == "NO MATCH" and screen('under "things i hate": cold soup [1].') == "MATCH" and screen("cold noodles") == "NO MATCH")
+    out = go({"favorites": 0.95, "best burrito": 0.95, "huge burrito": 0.7}, name="n5")[1]("what did you say about the burrito in july?")
+    check("a note has no date you said it on, so it can't answer 'in july'", "My note" not in out and "huge burrito" in out, out)
+    out = go({"favorites": 0.95, "best burrito": 0.95, "huge burrito": 0.7}, name="n6", switches=Settings(notes=False))[1](q)
+    check("notes switched off: only messages", "My note" not in out and "huge burrito" in out, out)
+    (f / "food.txt").write_text("nothing here anymore")
+    (f / "food copy.txt").write_text("nothing here anymore either")
+    out = go({"favorites": 0.95, "best burrito": 0.95}, name="n7")[1](q)
+    check("you changed the note: she doesn't use the old words", "taco truck" not in out.split("steering wheel")[0] and "changed since" in out, out)
+
+    b = brain_for(n)
+    t = S2_find.start(b, q)
+    S2_find.look(b, t, 1)
+    note, msg = (next(h for h in t.hits.values() if b.h.is_note[h.item] == x) for x in (True, False))
+    note.judged = msg.judged = 0.9
+    days = S4_bar.measure(b, t, S4_bar.Stack([msg, note]), False, [], 0.0).evidence[2]
+    check("a note next to a message isn't 'said on another day'", days == 0, days)
+
+    check("a real line with an @name in the middle is still a real line", T1_quote.on_screen("yeah thanks @viewer1 for being so nice", 'he said: "yeah thanks @viewer1 for being so nice"') == "all"
+          and T1_quote.on_screen("yeah thanks @viewer1 for being so nice", "yeah thanks for being mean") == "")
+
+    print("\nK10. Your notes")
+    ad, say, store = go({}, name="n8")
+    out = say("notes")
+    check("k10: how many notes and pieces, and the doubles", "4 notes" in out and "1 pair with the same text" in out and "counted" in out, out)
+    out = say("do i have duplicate notes?")
+    check("k10 doubles: which ones, and she never moves them", "food" in out and "=" in out and "the same" in out and "never move" in out, out)
+    out = say("k10 bike")
+    check("k10 bike: every line about it, straight from the file", "sell the blue bike before summer" in out and "plans.txt" in out and "proven" in out, out)
+    check("...a note that changed isn't proven anymore", "not proven" in say("notes about burrito"))
+    check("nothing about it: she says so", 'Nothing about "helicopters"' in say("search my notes for helicopters"))
+    check("no notes at all: how to set them up", "--only-notes" in "\n".join(K10_notes.run(box.Kit(w.config, ROOT), "").lines))
+
+    print("\nFacts: what's true right now")
+    out = say("what's your favorite yogurt?")
+    check("a line in facts.txt is a fact, with its address", "greek yogurt" in out and "facts.txt" in out and "proven: your saved facts" in out, out)
+    check("a password in there never becomes one", "hunter2" not in say("facts") and "favorite drink" in say("facts"))
+    out = say("remember my favorite yogurt is plain yogurt")
+    check("you tell her a new one: the old one is closed", "it was greek yogurt" in out and "plain yogurt" in say("what is ur favorite yogurt") and "before that: greek yogurt" in say("k11 favorite yogurt"), out)
+    ad, say, _ = go({}, name="n8")
+    check("...and an old line in facts.txt doesn't undo it after a restart", "plain yogurt" in say("what's your favorite yogurt?"))
+    check("every fact you typed points to where you said it", re.search(r"you told me, LOG:0001:\d\d", say("k11 favorite yogurt")), say("k11 favorite yogurt"))
+    check("another question with the same word isn't that fact", "plain yogurt" not in say("do you like yogurt with fruit?").split("steering wheel")[0])
+    check("forget: closed, but not lost", "isn't plain yogurt anymore" in say("forget my favorite yogurt") and "plain yogurt" in say("facts old") and "saved facts" not in say("what's your favorite yogurt?"))
+    check("only saved when it's a fact", [facts.wants(x) for x in ("do you remember past conversations?", "remember me", "remember is it true?", "forget it", "remember the milk")] == [None] * 5, [facts.wants(x) for x in ("do you remember past conversations?", "remember me", "remember is it true?", "forget it", "remember the milk")])
+    check("private things aren't saved", "looks private" in say("remember my password is hunter2") and "hunter2" not in say("facts"))
+    f2 = facts.Facts(n.tmp / "f2.db")
+    f2.from_notes([("0x02:0001", "favorite snack = chips", "x/facts.txt"), ("0x03:0001", "favorite snack = lies", "x/other.txt")])
+    f2.from_notes([("0x02:0001", "favorite snack = nuts", "x/facts.txt")])
+    one = f2.asked("whats your favorite snack")
+    check("change the line in facts.txt: the new value is true now", one[1] == "nuts" and [r[1] for r in f2.history("favorite snack")] == ["chips", "nuts"], one)
+    f2.from_notes([])
+    check("take the line away: not true anymore", f2.now() == [] and len(f2.history("favorite snack")) == 2)
+
+
+def learning(w):
+    print("\nL1. One correction helps questions like it")
+    enc = w.emb.encode_query
+    key = lambda **e: {same_question(q): {"question": q, "right": [["0x01:0001", "i drink black coffee"]] if ok else [], "wrong": [] if ok else [["0x01:0002", "coffee is hot"]]} for q, ok in e["k"].items()}
+    old, L1_like.MEANING = L1_like.MEANING, 0.3              # the stand-in model has another scale
+    find = lambda q, **k: L1_like.find(q, key(k=k["k"]), enc)
+    known = {"what coffee do you drink?": True}
+    check("nearly the same question: your line comes along", list(find("which coffee do you usually drink?", k=known)[0]) == ["0x01:0001"])
+    check("the same question isn't 'like it', that's a real correction", not find("what coffee do you drink", k=known)[0])
+    for q in ("what tea do you drink?", "what coffee did you drink in july?", "what coffee don't you drink?", "do you drink coffee?", "where did you buy the bike?"):
+        check(f"not alike: {q}", not find(q, k=known)[0], find(q, k=known))
+    check("another way to ask for your opinion is the same question", find("how do you feel about iphones?", k={"what do you think about iphones?": True})[0] and not find("how do you feel about trucks?", k={"what do you think about iphones?": True})[0])
+    check("like isn't hate", not find("what pizza do you hate?", k={"what pizza do you love?": True})[0])
+    check("a line you called wrong is known too", find("which coffee do you usually drink?", k={"what coffee do you drink?": False})[1] == {"coffee is hot"})
+    check("small talk stays out of it", not L1_like.find("chat hello there", {"x": {"question": "chat: hello there", "right": [["a", "b"]], "wrong": []}}, enc)[0])
+    q, like = "what happened with the blue bike?", "what happened with ur blue bike back then?"
+    table = {"bought the blue": 0.7, "fell off": 0.75}
+    ad, say, _ = winter(w, Reader(table), Qwen([1]), "l1")
+    before = say(like)
+    say(q)
+    ad.transport.wheel.key.mark(q, [Pick(*next((x["addr"], x["text"]) for x in ad.brain.h.items if x["text"] == "i bought the blue bike"))], right=True)
+    out = say(like)
+    check("in a real answer: 2 points more, and it says why", "i bought the blue bike" in out.lower() and "right for a question like this" in out and "L1" in out and "right for a question" not in before, out)
+    check("...but it's never called proven", "not proven" in out and "proven: you told me" not in out)
+    L1_like.MEANING = old
+
+    print("\nL2. Past wins")
+    wins = [("what tea do you drink?", "green tea"), ("what coffee do you drink?", "black coffee"), ("where is your secret?", "my therapist knows"), ("what do you eat?", "word " * 40)]
+    got = L2_wins.pick("what coffee do you drink", wins, enc, lambda x: "therapist" not in x)
+    check("never the same question, nothing private, nothing long", got == [("what tea do you drink?", "green tea")], got)
+    ad, say, _ = winter(w, Reader({"bought the blue": 0.7, "fell off": 0.7}), Qwen([1]), "l2", switches=Settings(wins=True))
+    ad.transport.wheel.key.mark("what do you drink in the morning?", [Pick("0x01:0001", "i drink black coffee every morning")], right=True)
+    say(q)
+    asked = ad.transport.llm.llm.asked[-1][1]["content"]
+    check("on: Qwen sees one before he picks", "Right line: i drink black coffee every morning" in asked and asked.index("Examples") < asked.index("Now this one") and "L2" in ad.path, asked)
+    ad.transport.set = Settings()
+    say(q)
+    check("off: he doesn't", "Examples" not in ad.transport.llm.llm.asked[-1][1]["content"] and "L2" not in ad.path)
+
+    print("\nL3. Homework")
+    space = w.tmp / "hw"
+    ad, say, _ = winter(w, Reader({}), Qwen(), "l3", space=space)
+    for x in ("what happened with the bike?", "what did you say about zebras?", "how is your therapist?", "meow"):
+        say(x)
+    t, version = ad.transport, ad.knows()
+    private = lambda x: "therapist" in x
+    due = lambda v=version: L3_homework.due(ad.log, t.wheel.key, v, space, private)
+    check("only what went wrong, newest first, nothing private", due() == ["what did you say about zebras?", "what happened with the bike?"], due())
+    sys.path.append(str(ROOT / "autonomous"))
+    import homework as runner
+    own = steplog.StepLog(space, "own time")
+    bike = Reader({"fell off": 0.95})
+    about_bikes = type("R", (), {"scores": lambda s, q, x: bike.scores(q, x) if "bike" in q else [0.02] * len(x)})()
+    t.brain.lazy = t.brain.focus.reranker = about_bikes
+    n = L3_homework.do(t, due(), version, space, own, runner.writer(space))
+    done = L3_homework.read(space)
+    check("she tries them, and finds what she can find now", n == 1 and done["last"]["tried"] == 2 and logged_own(space)[-1][1] == 1, done)
+    check("nothing changed: she doesn't try them again", due() == [] and len(due("another version")) == 2)
+    ad2, say2, _ = winter(w, Reader({}), Qwen(), "l3", space=space)
+    page = strip(ad2.news())
+    check("the morning page: how it went, and one question", "2 questions tried again, 1 found" in page and "bike" in page and "yes or no" in page and "fell off" in page, page)
+    check("the weakest step is only shown when there's enough to say it", "fails the most" not in page)
+    out = say2("yes")
+    check("yes: that's the answer from now on", "Thanks" in out and "proven: you told me" in say2("what happened with the bike?"), out)
+    check("...and it's no homework anymore", "what happened with the bike?" not in L3_homework.due(ad2.log, ad2.transport.wheel.key, "x", space, private))
+    check("the page doesn't come back by itself", "tried again" not in ad2.news())
+    check("homework: the list, any time", "✗ what did you say about zebras?" in say2("homework") and "✓ what happened with the bike?" in say2("homework"))
+    ad3, say3, _ = winter(w, Reader({"fell off": 0.95}), Qwen(), "l3b", space=space)
+    say3("homework")
+    out = say3("no")
+    check("no: she looks for another one", "not it" in out and "fell off" not in say3("what happened with the bike?").split("steering wheel")[0], out)
+    check("yes when nobody asked is just talking", "Thanks" not in say3("yes"))
+    thin = type("E", (), {"fights": [S4_bar.Fight(says=S4_bar.WEAK)]})()
+    res = type("R", (), {"used_ids": [1], "route": "engine"})()
+    check("a thin best guess doesn't bother you", not L3_homework.sure_enough(thin, res) and L3_homework.sure_enough(type("E", (), {"fights": []})(), res))
+    (space / "homework.json").write_text("{broken")
+    check("a broken homework file is no problem", L3_homework.read(space) == {"tried": {}, "last": {}} and ad2.news() is not None)
+
+    print("\nK12. Ideas from your chat messages")
+    yes = ("i should make an app that finds taco trucks", "business idea: selling shirts from a van", "what if we had a map of every bus stop", "i wanna start a youtube channel", "someone should build a robot that cleans")
+    no = ("no idea what u mean by that bro", "good idea lol", "i need to make a decision about this", "i should go to bed now ok", "what a great idea my friend", "you should make sure of it")
+    check("ideas are found, and other talk isn't", all(ideas.looks_like_one(x) for x in yes) and not any(ideas.looks_like_one(x) for x in no), [x for x in yes if not ideas.looks_like_one(x)] + [x for x in no if ideas.looks_like_one(x)])
+    n = world(CHAT + [(x, f"2025-10-{k + 1:02d} 10:00:00") for k, x in enumerate(yes)] + [("my therapist said i should make an app", "2025-10-20 10:00:00")])
+    (n.tmp / "notes" / "secret plan.txt").write_text("business idea: something only my notes know about")
+    run_setup(n)
+    say = winter(n, Reader({}), name="id")[1]
+    out = say("ideas")
+    check("k12: each with its date and address, newest first", "5 messages" in out and out.index("robot") < out.index("taco") and "2025-10-01" in out and "0x01:" in out and "proven: your" in out, out)
+    check("your notes and private topics aren't used", "only my notes" not in out and "therapist" not in out and "not your notes" in out)
+    check("ideas about one thing", "taco" in say("ideas about an app") and "robot" not in say("k12 app"))
+
+
+def logged_own(space):
+    return sqlite3.connect(space / steplog.FILE).execute("SELECT question, passed FROM turns ORDER BY passed").fetchall()
+
+
+def the_step_log(w):
+    print("\nThe step log")
+    ad, say, _ = winter(w, Reader({"fell off": 0.95}), name="L1")
+    say("what happened with the bike?")
+    say("meow")
+    ad.transport.brain.lazy = ad.transport.brain.focus.reranker = Reader({})
+    say("what happened with the pizza?")
+    rows = logged(w.tmp / "trails_L1")
+    check("every turn has an address, and pass or fail", [(r["address"], r["passed"]) for r in rows] == [("LOG:0001:01", 1), ("LOG:0001:02", None), ("LOG:0001:03", 0)], rows)
+    out = say("log")
+    check("log: this chat, one line for every question", "LOG:0001:03" in out and "✗ what happened with the pizza?" in out and "✓ what happened with the bike?" in out, out)
+    out = say("LOG:0001:01")
+    check("open a turn: every step, what happened, and the addresses", "S4" in out and "wins" in out and "answered with: 0x01:" in out, out)
+    out = say("log:0001:01:s4")
+    check("open one step of it", "S4" in out and "S2 " not in out and "0x01:" in out, out)
+    check("a wrong address says so", "There's no LOG:0099" in say("LOG:0099") and "wasn't used" in say("LOG:0001:02:S4") and "no LOG:0001:44" in say("log:0001:44"))
+    check("'log 5' in a sentence is just talking", steplog.parse("log in please") is None and steplog.parse("own it") is None)
+    ad.transport.brain.lazy = ad.transport.brain.focus.reranker = Reader({"fell off": 0.95})
+    say("what happened with the bike?")
+    say("that's right")
+    check("that's right is written next to that answer", logged(w.tmp / "trails_L1")[-1]["you"] == "right", logged(w.tmp / "trails_L1")[-1])
+    say("undo")
+    check("...and undo takes it back", logged(w.tmp / "trails_L1")[-1]["you"] is None)
+    say("what happened with the bike?")
+    say("that's wrong")
+    check("that's wrong too", logged(w.tmp / "trails_L1")[-1]["you"] == "wrong")
+    log = ad.log
+    was = log.tried("What happened with the bike?", same_question)
+    check("she can look up what she tried before, and with which version of herself", was["you"] == "wrong" and len(was["version"]) == 10 and log.tried("never asked") is None, was)
+    v = ad.knows()
+    ad.transport.set = Settings(votes=3)
+    check("the version changes when a switch changes", ad.knows() != v)
+    ad2, say2, _ = winter(w, Reader({}), name="L1")
+    say2("meow")
+    check("opened again: a new session", logged(w.tmp / "trails_L1")[-1]["address"] == "LOG:0002:01")
+    say2("how is your therapist")
+    check("private questions stay hidden in the log", "therapist" not in say2("log") and "(private)" in say2("log"), say2("log"))
+    old = w.tmp / "trails_old"
+    old.mkdir()
+    (old / "2025-01-02.jsonl").write_text(json.dumps({"time": "10:00:00", "question": "old one", "kind": "maddi", "trail": ["S1", "S6"], "why": "thin", "secs": 1.2, "picks": []}) + "\n{broken\n")
+    for _ in range(2):
+        steplog.StepLog(old).save("new one", "chat", ["S1"])
+    rows = logged(old)
+    check("the old daily files come along once, and stay where they are", [r["question"] for r in rows] == ["old one", "new one", "new one"] and rows[0]["passed"] == 0 and (old / "2025-01-02.jsonl").exists(), rows)
+    check("which steps fail the most", steplog.StepLog(old).weak(1) == [] and log.weak(1)[0][0] == "S4", log.weak(1))
+    old = w.tmp / "from_v7"
+    first = steplog.StepLog(old)
+    first.save("what pizza do you love?", "maddi", ["S1"], "")
+    first.db.close()
+    (old / steplog.FILE).rename(old / "log.db")
+    waiting = steplog.there(old)
+    again = steplog.StepLog(old)
+    again.save("and now?", "maddi", ["S1"], "")
+    check("the log got a better name, and nothing in it is lost", waiting and steplog.FILE == "question_pick_history.db" and [r["question"] for r in logged(old)] == ["what pizza do you love?", "and now?"]
+          and not (old / "log.db").exists() and not steplog.there(w.tmp / "nothing_here"))
+    check("the words of your messages are never in the log", b"fell off the blue" not in (w.tmp / "trails_L1" / steplog.FILE).read_bytes())
+    ad.log = steplog.StepLog(Path("/proc/nope"))
+    check("the log can't be written: you still get your answer", "fell off" in say("what happened with the bike") or "Not sure" in say("what happened with the bike"))
+
+
 def the_diary(w):
     print("\nHer diary in the chat")
     space = w.tmp / "her2"
@@ -835,7 +1376,7 @@ def the_diary(w):
     check("nothing is switched before you say so", not file.exists() and R6_ask.read(res)["ask"])
     ad, say, _ = winter(w, Reader({}), Qwen(), "d3", space=space, results=res)
     out = strip(ad.news())
-    check("the morning page shows the score and asks", "41 right, old Winter 30, of 100" in out and "3 votes, not 1: clearly helped. Turn it on?" in out and "yes or no" in out, out)
+    check("the morning page shows the score and asks", "start.py 41 right, main.py 30, of 100" in out and "3 votes, not 1: clearly helped. Turn it on?" in out and "yes or no" in out, out)
     say("meow")
     check("...yes after something else is just talking", "Done" not in say("yes") and not file.exists())
     check("...shown once, until you type morning", "Truth test" not in ad.news() and "Truth test" in say("morning"))
@@ -868,6 +1409,12 @@ if __name__ == "__main__":
     the_trail(W)
     the_tools(W)
     the_diary(W)
-    check("no IP or city anywhere in the trails", IP not in "".join(f.read_text() for f in W.tmp.glob("trails_*/*.jsonl")))
+    your_notes(W)
+    learning(W)
+    what_you_did(W)
+    the_judge(W)
+    the_pickers(W)
+    the_step_log(W)
+    check("no IP or city anywhere in the trails", not any(IP.encode() in f.read_bytes() for f in W.tmp.glob("trails_*/" + steplog.FILE)))
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     sys.exit(1 if FAILED else 0)

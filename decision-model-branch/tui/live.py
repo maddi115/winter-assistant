@@ -14,8 +14,8 @@ from tui import look
 SAYS = {"route": "Reading your message", "find": "Searching your messages", "rank": "Reading the best ones", "fight": "Truth against truth", "pick": "Picking a line",
         "heal": "Healing", "wheel": "Checking the real file", "tool": "Looking it up", "fact": "Looking it up",
         "choose": "Choosing something to do", "do": "Working on it", "check": "Checking every quote", "diary": "Writing it down",
-        "make": "Making questions from your messages", "read": "Searching and reading", "learn": "Learning the points", "old": "Old Winter answers",
-        "new": "The new engine answers", "switches": "Trying one change at a time", "4B or 9B": "The other Qwen answers", "score": "Counting"}
+        "make": "Making questions from your messages", "read": "Searching and reading", "learn": "Learning the points", "parts": "Testing every part of your stack",
+        "main": "main.py answers", "start": "start.py answers", "switches": "Trying one change at a time", "4B or 9B": "The other Qwen answers", "score": "Counting", "homework": "Homework"}
 BEAT, CELLS = "░▒▓█▓▒", 16
 
 

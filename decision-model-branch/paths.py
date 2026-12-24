@@ -1,6 +1,9 @@
 """Where everything is. Importing this makes Winter, the wheel and the engine findable from any folder."""
+import os
 import sys
 from pathlib import Path
+
+os.environ.setdefault("LANCEDB_LOG", "error")     # the database's own warnings would cut through the pink bar. Real errors still show
 
 ENGINE = Path(__file__).resolve().parent
 ROOT = ENGINE.parent

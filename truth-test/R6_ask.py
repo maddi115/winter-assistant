@@ -7,8 +7,8 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 import settings
-from settings import Settings
 
+MAIN, START = "main.py", "start.py"              # main.py = your stack and your transport model, start.py = your stack and the evidence bar
 RESULTS = Path(__file__).resolve().parent / "results"
 NIGHT, BEFORE = "night.json", "settings_before.json"
 
@@ -29,7 +29,7 @@ def _write(d, results):
 
 
 def leave(new, names, scores, verdict, mark, file=None, results=RESULTS):
-    """The test is done. new = the Settings that came out, names = what clearly helped, scores = (new engine right, old Winter right, questions)."""
+    """The test is done. new = the Settings that came out, names = what clearly helped, scores = (start.py right, main.py right, questions)."""
     file = file or settings.FILE
     now = settings.load(file)
     change = replace(now, bars=()) != replace(new, bars=())
@@ -42,7 +42,11 @@ def leave(new, names, scores, verdict, mark, file=None, results=RESULTS):
 def read(results=RESULTS):
     try:
         d = json.loads((results / NIGHT).read_text(encoding="utf-8"))
-        return d if {"scores", "ask", "settings", "names", "verdict"} <= set(d) else None
+        if not {"scores", "ask", "settings", "names", "verdict"} <= set(d):
+            return None
+        for was, now in (("The new engine", START), ("Old Winter", MAIN)):       # a test from before v10
+            d["verdict"] = str(d["verdict"]).replace(was, now)
+        return d
     except (OSError, ValueError, TypeError):
         return None
 
@@ -54,6 +58,8 @@ def seen(results=RESULTS):
 
 
 def question(d):
+    if not d["settings"].get("notes", True) and settings.load().notes and not d["names"]:
+        return "Your notes get in the way of answers from your messages. Take them out of the fight? (k10 still searches them)"
     return f"{', '.join(d['names'])}: clearly helped. Turn it on?" if d["names"] else "What was switched on before doesn't clearly help anymore. Turn it off?"
 
 
@@ -65,8 +71,7 @@ def answer(yes, file=None, results=RESULTS):
     _write(d | {"ask": False, "seen": True}, results)
     if not yes:
         return None
-    s = d["settings"]
-    new = Settings(s["rounds"], s["votes"], s["stasis"], tuple(s["learned"]), tuple(tuple(b) for b in s["bars"]))
+    new = settings.of(d["settings"])
     backup(file, results)
     settings.save(new, "truth test, and you said yes", file)
     return new

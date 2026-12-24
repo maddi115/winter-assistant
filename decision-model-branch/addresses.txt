@@ -1,15 +1,24 @@
 # address  file  what it does
+S0  decision-model-branch/S0_question.py  what's the question in what you typed?
 S1  decision-model-branch/S1_route.py  what kind of message is this?
-S2  decision-model-branch/S2_find.py  find messages, a new way each round
+S2  decision-model-branch/S2_find.py  find messages: your whole stack first, then a new way each round
 S3  decision-model-branch/S3_rank.py  read them and keep the best 6
 S4  decision-model-branch/S4_bar.py  enough evidence, look again, or stop?
-S5  decision-model-branch/S5_pick.py  Qwen thinks, then picks numbers
+S5  decision-model-branch/S5_pick.py  the pickers pick numbers
 S6  decision-model-branch/S6_show.py  show the answer, the bar and the trail
+E1  decision-model-branch/stack/E1_search.py  your search: vector + gradient, then your 60/40 ranker
+E2  decision-model-branch/stack/E2_graph.py  your graph: PageRank and Hopscotch
+E3  decision-model-branch/stack/E3_cabinet.py  your cabinet: localjev's fact drawers
+E4  decision-model-branch/stack/E4_stasis.py  your probability stasis: do the results agree?
+E5  decision-model-branch/stack/E5_about.py  is this line about you, and is it yours?
+E6  decision-model-branch/stack/E6_pile.py  all of it on one pile, and the evidence bar
+E7  decision-model-branch/stack/E7_sides.py  yes against no, cats against dogs
 C1  decision-model-branch/talk/C1_kinds.py  small talk: a hello gets a hello
 C2  decision-model-branch/talk/C2_nothing_new.py  a reply may not bring up something new
 H1  decision-model-branch/healing/H1_finish.py  finish a cut-off sentence with your own next message
 H2  decision-model-branch/healing/H2_look_again.py  no line fits: look once more
 H3  decision-model-branch/healing/H3_why.py  still not sure: write down why
+H4  decision-model-branch/healing/H4_check.py  she checks her own answer: half a sentence and empty lines go out
 T0  truth-steering-wheel/T0_wheel.py  the wheel: match, no match, or can't check
 T1  truth-steering-wheel/T1_quote.py  are these really the words?
 T2  truth-steering-wheel/T2_date.py  is it from the time you asked about?
@@ -26,6 +35,23 @@ K6  decision-model-branch/toolbox/K6_pc.py  how the PC is doing
 K7  decision-model-branch/toolbox/K7_math.py  math
 K8  decision-model-branch/toolbox/K8_clock.py  the time and the date
 K9  decision-model-branch/toolbox/K9_diary.py  what she did on her own
+K10 decision-model-branch/toolbox/K10_notes.py  your notes: topics, doubles, or lines about one thing
+K11 decision-model-branch/toolbox/K11_facts.py  what's true right now
+L1  decision-model-branch/learning/L1_like.py  your correction helps a question that's nearly the same
+L2  decision-model-branch/learning/L2_wins.py  past right answers, as examples for the pickers
+K12 decision-model-branch/toolbox/K12_ideas.py  ideas from your chat messages
+K13 decision-model-branch/toolbox/K13_picks.py  what the pickers did, and what it cost
+L3  decision-model-branch/learning/L3_homework.py  questions she failed, tried again
+J1  decision-model-branch/judge/J1_numbers.py  the numbers behind each address
+J2  decision-model-branch/judge/J2_judge.py  the tiny judge: one % for each address
+J3  decision-model-branch/judge/J3_practice.py  practice, with the questions of the truth test
+J4  decision-model-branch/judge/J4_decide.py  sure, or does Qwen have to pick?
+P1  decision-model-branch/picker/P1_choose.py  who picks, and what never goes online
+P2  decision-model-branch/picker/P2_minimax.py  MiniMax M3 picks a number
+P3  decision-model-branch/picker/P3_span.py  Span-02 picks a number
+P4  decision-model-branch/picker/P4_history.py  the history of every pick
+P5  decision-model-branch/picker/P5_both.py  two pickers, one pile: the bar decides
+P6  decision-model-branch/picker/P6_other.py  your own service picks a number
 A1  autonomous/A1_wake.py  is this a good time?
 A2  autonomous/A2_choose.py  pick one job
 A3  autonomous/A3_do.py  do it, with a time limit

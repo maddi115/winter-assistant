@@ -7,7 +7,8 @@ WHY = {                    # what's saved -> what's on screen
     "corrected": "the lines I found are ones you said are wrong",
     "wrong time": "I found something about it, but not from the time you asked about",
     "wheel": "what I found didn't get past the steering wheel",
-    "none fit": "Qwen read the best ones, and none of them answers it",
+    "none fit": "the best ones were read, and none of them answers it",
+    "empty": "what I found was only half a sentence, or it didn't say anything",
     "thin": "no line had enough evidence behind it",
     "nothing": "I couldn't find anything you said that answers it",
     "no line fits": "none of your real lines fits as a reply",
@@ -29,6 +30,8 @@ def reason(engine):
         return "wrong time"
     if engine.drive is not None and thrown:
         return "wheel"
+    if thrown == {"H4"}:
+        return "empty"
     if engine.said_none:
         return "none fit"
     last = engine.fights[-1] if engine.fights else None

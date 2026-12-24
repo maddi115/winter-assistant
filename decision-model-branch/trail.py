@@ -1,7 +1,6 @@
-"""The path of every answer. One line per question, one file per day, only on this computer."""
+"""Shows the path of an answer, and remembers which of her notes you've seen. The path itself is kept in the step log (steplog.py)."""
 import json
 import time
-from datetime import datetime
 
 from paths import TRAILS, addresses
 
@@ -34,17 +33,6 @@ def explain(steps):
         times = steps.count(s)
         out.append(f"   {s:3} {job}{f'  (×{times})' if times > 1 else ''}\n       {file}")
     return "\n".join(out)
-
-
-def save(question, kind, steps, folder=TRAILS, **more):
-    """Never stops an answer: if the disk is full, you still get your answer."""
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        row = {"time": datetime.now().strftime("%H:%M:%S"), "question": question, "kind": kind, "trail": steps, **more}
-        with open(folder / f"{datetime.now():%Y-%m-%d}.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
 
 
 def touch(folder=TRAILS):

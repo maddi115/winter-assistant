@@ -1,4 +1,5 @@
 """S1 - what kind of message is this? Rules first. Qwen only helps when a request could need a tool.
+How you typed it comes first. Then the question that S0 found in it: "so do you like tea" is a question about you too.
 
   care     someone may want to hurt themselves -> where to get help, never a line from a chat
   fact     memory.txt has it           -> shown right away
@@ -11,7 +12,10 @@ import json
 import re
 from dataclasses import dataclass
 
+import S0_question
 import toolbox.box as box
+from picker import P1_choose
+from stack import E5_about
 from talk import C1_kinds
 from test_stack.brain import thalamus
 from test_stack.joined import who
@@ -28,11 +32,15 @@ class Route:
     kind: str                      # care | fact | winter | tool | maddi | private | chat
     tool: object = None
     about: str = ""
-    by: str = "rules"              # rules | Qwen | you
+    by: str = "rules"              # rules | you | the name of who picked
+    asked: str = ""                # the question she goes on with, if it isn't exactly what you typed
 
 
-def route(text, config, router, kit=None, llm=None, before=""):
-    """before = what kind the last message was, so "what are they mostly about?" can mean the chats she just mentioned."""
+def route(text, config, router, kit=None, llm=None, before="", asked=""):
+    """before = what kind the last message was, so "what are they mostly about?" can mean the chats she just mentioned.
+    asked = the question in it (S0). If that leads nowhere, it's small talk, and then only what you typed counts."""
+    names = {config.persona_name.lower(), "winter", *(h.lower() for h in config.owner_handles)}
+    asked = asked or S0_question.read(text, names=names)
     if hurting(text):
         return Route("care")
     tool, about = box.by_address(text)
@@ -42,21 +50,33 @@ def route(text, config, router, kit=None, llm=None, before=""):
         return Route("fact")
     if who.about_winter(text):
         return Route("winter")
-    if classify.is_private(text, config.private_topics):
+    if classify.is_private(text, config.private_topics) or classify.is_private(asked, config.private_topics):
         return Route("private")
+    if classify.norm(text).strip(" ?") in ("notes", "facts", "ideas"):          # what the menu types for you
+        tool, about = box.by_rules(text, kit, before)
+        return Route("tool", tool, about, "you")
+    if E5_about.asks_about_someone(text, names):
+        return Route("maddi")                                # "what did viewer5 say?": there's only your side of it, and she says so
     small = kit.talk.kind(text) if kit is not None and kit.talk is not None else C1_kinds.kind(text)
     if small:                                                # "how are you" is small talk, not a question about your messages
         return Route("chat", about=small)
-    tool, about = box.by_rules(text, kit, before)
-    if tool:
-        return Route("tool", tool, about)
-    if thalamus.wants_memory(text, config.persona_name, config.owner_handles):
-        return Route("maddi")
-    q = classify.norm(text)
-    if llm is not None and REQUEST.search(q) and not WRITING.search(q) and len(q.split()) >= 3:
-        tool, about = ask(text, llm)
+    for q in dict.fromkeys((text, asked)):
+        tool, about = box.by_rules(q, kit, before)
         if tool:
-            return Route("tool", tool, about, "Qwen")
+            return Route("tool", tool, about, asked=q)
+    if asked != text:                                        # "ok so what can you do"
+        if router.route(asked)[0]:
+            return Route("fact", asked=asked)
+        if who.about_winter(asked):
+            return Route("winter", asked=asked)
+    if E5_about.asks_about_someone(asked, names) or thalamus.wants_memory(asked, config.persona_name, config.owner_handles):
+        return Route("maddi", asked=asked)
+    q = classify.norm(asked)
+    if llm is not None and REQUEST.search(q) and not WRITING.search(q) and len(q.split()) >= 3:
+        tool, about = ask(asked, llm)
+        if tool:
+            return Route("tool", tool, about, P1_choose.who(llm), asked)
+    q = classify.norm(text)
     return Route("chat", about="sad" if C1_kinds.SAD.search(q) else "question" if classify.is_question(text) else "")
 
 

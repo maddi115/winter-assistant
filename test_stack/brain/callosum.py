@@ -12,7 +12,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-ADDRESS = re.compile(r"\b0x([0-9a-f]{2}):([0-9a-f]{4,6})\b", re.I)
+ADDRESS = re.compile(r"\b0x([0-9a-f]{2,4}):([0-9a-f]{4,6})\b", re.I)
 UNKNOWN = 0          # file 0x00: messages whose original file isn't known
 csv.field_size_limit(10 ** 9)
 
@@ -64,22 +64,47 @@ class AddressBook:
             self.db.execute("INSERT OR REPLACE INTO settings VALUES(?, ?)", (key, str(value)))
 
     # ---------- files ----------
-    def file_no(self, path, kind) -> int:
+    def missing(self, kind, there):
+        """{number: path} of the files that aren't where they were. there = every file that was found, so the disk isn't asked again."""
+        there = {str(x) for x in there}
+        return {no: old for no, old in self.files(kind) if old not in there}
+
+    def file_no(self, path, kind, prints=(), gone=None) -> int:
+        """prints = the fingerprints of what's in it, so a file that got another name keeps its number.
+        gone = what missing() said. Without it, every file is looked up on the disk."""
         path = str(Path(path).expanduser().resolve())
         r = self.db.execute("SELECT no FROM files WHERE path=?", (path,)).fetchone()
         if r:
             return r[0]
-        for no, old in self.db.execute("SELECT no, path FROM files WHERE no>0 AND kind=?", (kind,)).fetchall():
-            if Path(old).name == Path(path).name and not Path(old).exists():     # you moved the file
-                with self.db:
-                    self.db.execute("UPDATE files SET path=? WHERE no=?", (path, no))
-                return no
+        lost = gone if gone is not None else {no: old for no, old in self.files(kind) if no > 0 and not Path(old).exists()}
+        for no, old in list(lost.items()):
+            if Path(old).name == Path(path).name:            # you moved the file
+                lost.pop(no)
+                return self._moved(no, path)
+        best = max(((len(set(prints) & self._prints(no)), no) for no in lost if prints), default=(0, 0))
+        if best[0] * 2 > max(len(set(prints)), len(self._prints(best[1]))) or (best[0] and best[0] == len(set(prints))):      # more than half of it is the same
+            lost.pop(best[1])
+            return self._moved(best[1], path)
         no = self.db.execute("SELECT MAX(no) FROM files").fetchone()[0] + 1
-        if no > 0xFF:
-            raise SystemExit("The address book holds 255 files. Point it at a smaller folder.")
+        if no > 0xFFFF:
+            raise SystemExit("The address book holds 65,535 files. Point it at a smaller folder.")
         with self.db:
             self.db.execute("INSERT INTO files VALUES(?, ?, ?)", (no, path, kind))
         return no
+
+    def _moved(self, no, path):
+        with self.db:
+            self.db.execute("UPDATE files SET path=? WHERE no=?", (path, no))
+        return no
+
+    def _prints(self, no):
+        return {p.split("#")[0] for p, in self.db.execute("SELECT print FROM pieces WHERE file=?", (no,))}
+
+    def only(self, kind, numbers):
+        """These are all the files of this kind that are left. Addresses in the others open nothing anymore, until the file is back."""
+        gone = [no for no, _ in self.files(kind) if no not in set(numbers)]
+        with self.db:
+            self.db.executemany("UPDATE pieces SET alive=0 WHERE file=?", [(no,) for no in gone])
 
     def file_path(self, no) -> str:
         r = self.db.execute("SELECT path FROM files WHERE no=?", (no,)).fetchone()
@@ -148,6 +173,10 @@ class AddressBook:
                 out[m] = name(f, p)
         return out
 
+    def count(self):
+        """How many messages have an address."""
+        return self.db.execute("SELECT COUNT(*) FROM pieces WHERE alive=1 AND message IS NOT NULL").fetchone()[0]
+
     def look_up(self, addr: str):
         p = parse(addr)
         if not p:
@@ -192,7 +221,7 @@ class AddressBook:
     # ---------- opening the real file ----------
     def verify(self):
         """Opens every address and checks its words against the file. Returns (right, total, [bad addresses])."""
-        from test_stack.brain.notes import pieces, read_lines
+        from test_stack.brain.notes import cut
         right, total, bad = 0, 0, []
         for no, path, kind in self.db.execute("SELECT no, path, kind FROM files WHERE no>0").fetchall():
             mine = self.db.execute("SELECT piece, print, first FROM pieces WHERE file=? AND alive=1", (no,)).fetchall()
@@ -211,7 +240,7 @@ class AddressBook:
                 if not ccol:                       # no channel column: the importer used its own label, so only check the line
                     there = {f: None for f in there}
             elif Path(path).exists():
-                for p in pieces(read_lines(path)):         # two pieces can share a line (a long line cut at sentences)
+                for p in cut(path):         # two pieces can share a line (a long line cut at sentences)
                     there.setdefault(p["first"], set()).add(fingerprint(p["text"]))
             for piece, fp, first in mine:
                 got = there.get(first, "missing")
@@ -247,8 +276,8 @@ class AddressBook:
                     ok = not ccol or e["print"] in (fingerprint(chan, ts, text), fingerprint(chan, "", text))
                     return (text, "") if ok else (None, f"{path.name} changed since the last setup")
             return None, f"{path.name} changed since the last setup"
-        from test_stack.brain.notes import pieces, read_lines
-        for p in pieces(read_lines(path)):                    # two pieces can share a line, so check the words too
+        from test_stack.brain.notes import cut
+        for p in cut(path):                    # two pieces can share a line, so check the words too
             if p["first"] == e["first"] and fingerprint(p["text"]) == e["print"]:
                 return p["text"], ""
         return None, f"{path.name} changed since the last setup"

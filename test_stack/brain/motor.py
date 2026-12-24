@@ -100,7 +100,7 @@ def read(addr, book, h, private=None):
             out.append(colors.dim("   " + h.store.rows[x["row"]].get("ts", "")))
     elif x:
         for j, box in ((i - 1, before), (i + 1, after)):
-            if 0 <= j < len(h.items) and h.items[j]["kind"] == "note" and h.items[j]["addr"][:4] == addr[:4]:
+            if 0 <= j < len(h.items) and h.items[j]["kind"] == "note" and h.items[j]["addr"].split(":")[0] == addr.split(":")[0]:
                 box.append(h.items[j]["text"])
     out += [colors.dim("     " + short(b)) for b in before]
     out += [("   → " if n == 0 else "     ") + colors.green(line) for n, line in enumerate((text or x["text"]).split("\n"))]

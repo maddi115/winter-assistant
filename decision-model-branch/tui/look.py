@@ -91,10 +91,11 @@ def box(rows, room=None):
 
 def welcome(name, facts):
     """facts = up to three short lines next to the cat."""
-    side = [hot(name)] + [soft(x) for x in facts]
     if width() < 64:
-        return box(side)
-    return box([a + "   " + b for a, b in zip(cat(), side + [""] * 4)])
+        return box([hot(name)] + [soft(x) for x in facts])
+    room = min(width(), max([64] + [size(x) + 19 for x in facts]))         # 12 for the cat, 3 next to it, 4 for the box. It grows with what's in it
+    side = [hot(name)] + [soft(x if size(x) <= room - 19 else pink.fit(x, room - 19)) for x in facts]
+    return box([a + "   " + b for a, b in zip(cat(), side + [""] * 4)], room)
 
 
 def you(text):
@@ -123,7 +124,7 @@ def fold(text):
     if not m:
         return text, "", ""
     answer, rest = text[:m.start()], text[m.end():].strip("\n")
-    chat = re.search(r"\n(?:\s|\033\[[0-9;]*m)*🧵", answer)
+    chat = re.search(r"\n(?:\s|\033\[[0-9;]*m)*(?:🧵|\[\d+\] \S+ · \d{4}-\d\d-\d\d)", answer)
     if chat:                                                 # the chat around each line
         answer, rest = answer[:chat.start()], answer[chat.start():].strip("\n") + "\n\n" + rest
     plain, bits = colors.strip(rest), []

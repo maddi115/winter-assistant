@@ -4,6 +4,7 @@
   WINTER_ALLOW_DOWNLOAD=1 python test_stack/setup_brain.py --messages PATH/chat_messages.csv
   python test_stack/setup_brain.py --notes PATH/to/one/folder
   python test_stack/setup_brain.py                              -> refresh the same files as last time
+  python test_stack/setup_brain.py --only-notes                 -> only your notes. Only what's new or changed is read by the model
 
 Winter's databases and your files are only READ. Everything new goes in test_stack/brain_data/, which git ignores.
 """
@@ -12,17 +13,19 @@ import json
 import math
 import os
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+os.environ.setdefault("LANCEDB_LOG", "error")                # the database's own warnings would cut through the pink bar. Real errors still show
 
 import numpy as np
 
 from test_stack.brain import DATA, amygdala, notes
 from test_stack.brain.callosum import AddressBook, csv_records, fingerprint
-from test_stack.brain.hippocampus import moment_text, save_keys
+from test_stack.brain.hippocampus import load_keys, moment_text, save_keys
 from test_stack.progress import Bar
 
 STAGES = ["messages", "notes", "links", "moments", "check"]
@@ -51,26 +54,59 @@ def do_messages(book, store, files, tell):
 
 
 def do_notes(book, embedder, config, paths, folder, tell):
-    """Cut, check, address and embed the notes. Returns (pieces, how many were left out as private)."""
+    """Cut, check, address and embed the notes. Returns (pieces, how many were left out as private, how many were new for the model)."""
     import lancedb
-    rows, left_out = [], 0
-    for f in notes.find_files(paths):
+    from storage.evidence_store import has_table
+    from test_stack.brain.vectors import Vectors
+    rows, left_out, numbers = [], 0, []
+    db = lancedb.connect(str(folder / "notes_db"))
+    known = Vectors(folder / "notes_vectors.db", config.embedding_model)      # the same words never go through the model twice
+    dates = {f: when // 10 ** 9 for f, _, when in notes.listed(paths)}
+    files = list(dates)
+    gone, last = book.missing("notes", files), 0.0
+    for n, f in enumerate(files, 1):
+        if time.time() - last > 0.3:
+            last = time.time()
+            tell(f"note {n} of {len(files)}")
         good = []
-        for p in notes.pieces(notes.read_lines(f)):
+        try:
+            cut = notes.cut(f)
+        except OSError:                                      # it was moved or locked just now
+            continue
+        for p in cut:
             everything = f"{f.stem} {p['heading']} {p['text']}"
             if amygdala.private(everything, config.private_topics) or amygdala.secret(everything):
                 left_out += 1
             else:
                 good.append(p)
-        addrs = book.write(book.file_no(f, "notes"), [(fingerprint(p["text"]), None, p["first"], p["last"]) for p in good])
-        rows += [{"addr": a, "text": p["text"], "heading": p["heading"], "file": str(f), "secs": int(f.stat().st_mtime),
-                  "search": notes.search_text(p, f)} for a, p in zip(addrs, good)]
-    db = lancedb.connect(str(folder / "notes_db"))
+        prints = [fingerprint(p["text"]) for p in good]
+        numbers.append(book.file_no(f, "notes", prints, gone))
+        addrs = book.write(numbers[-1], [(fp, None, p["first"], p["last"]) for fp, p in zip(prints, good)])
+        rows += [{"addr": a, "text": p["text"], "heading": p["heading"], "file": str(f), "secs": dates[f],
+                  "search": notes.search_text(p, f), "print": fingerprint(notes.search_text(p, f))} for a, p in zip(addrs, good)]
+    book.only("notes", numbers)
+    have = known.have()
+    new = sorted({r["print"]: r["search"] for r in rows if r["print"] not in have}.items(), key=lambda x: len(x[1]))      # short ones first: that's faster
+    t0, words = time.time(), sum(len(x) for _, x in new) or 1
+    done = 0
+    for i in range(0, len(new), 128):                        # saved after every step, so you can stop it and go on later
+        part = new[i:i + 128]
+        spent = time.time() - t0
+        tell(f"{i} of {len(new)}" + (f", {max(1, round(spent / done * (words - done) / 60))} min left" if done and spent > 5 else ""))
+        known.add([fp for fp, _ in part], embedder.encode_docs([x[:notes.READS] for _, x in part]))
+        done += sum(len(x) for _, x in part)
     if rows:
-        vecs = embed(embedder, [r["search"] for r in rows], tell)
-        table = [{k: v for k, v in r.items() if k != "search"} | {"vector": v.tolist()} for r, v in zip(rows, vecs)]
+        tell("saving")
+        known.keep({r["print"] for r in rows})
+        vector = known.all()
+        import pyarrow as pa                                 # straight from the numbers: as Python lists this would need gigabytes
+        numbers = np.stack([vector[r["print"]] for r in rows])
+        columns = {k: [r[k] for r in rows] for k in rows[0] if k != "search"}
+        table = pa.table(columns | {"vector": pa.FixedSizeListArray.from_arrays(pa.array(numbers.ravel(), pa.float32()), numbers.shape[1])})
         db.create_table("notes", data=table, mode="overwrite")
-    return rows, left_out
+    elif has_table(db, "notes"):
+        db.drop_table("notes")
+    return rows, left_out, len(new)
 
 
 def do_links(book, store, note_rows):
@@ -101,6 +137,8 @@ def do_links(book, store, note_rows):
 
 def do_moments(store, embedder, folder, model, tell):
     """One more vector per message, made from it AND the messages right around it."""
+    if load_keys(folder, store, model) is not None:          # still the same messages, so there's nothing new to read
+        return -1
     texts = [moment_text(store, i) for i in range(len(store.rows))]
     changed = [i for i, x in enumerate(texts) if x != store.rows[i]["text"]]
     vecs = np.array(store.vectors, dtype=np.float32, copy=True)
@@ -108,6 +146,38 @@ def do_moments(store, embedder, folder, model, tell):
         vecs[changed] = embed(embedder, [texts[i] for i in changed], tell)
     save_keys(folder, vecs, store, model)
     return len(changed)
+
+
+def notes_changed(folder=DATA):
+    """Did a note change since they were last read? Fast: it opens no note and loads no model. False if you never set up any notes."""
+    if not (folder / "addresses.db").exists():
+        return False
+    book = AddressBook(folder / "addresses.db")
+    paths = json.loads(book.get("notes", "[]"))
+    try:
+        return bool(paths) and notes.stamp(paths) != book.get("notes_stamp")
+    except SystemExit:                                       # the folder isn't there right now
+        return False
+
+
+def only_notes(config, store, embedder, note_paths=None, folder=DATA, live=None):
+    """Your notes and nothing else."""
+    book = AddressBook(folder / "addresses.db")
+    if not book.by_message():
+        raise SystemExit("❌ Your messages have no addresses yet. Run this once without --only-notes first.")
+    paths = [str(Path(p).expanduser().resolve()) for p in note_paths] if note_paths else json.loads(book.get("notes", "[]"))
+    if not paths:
+        raise SystemExit("❌ Which folder? Add: --notes PATH/to/your/notes")
+    with Bar(["notes", "links"], live=live, note_room=30) as bar:
+        bar.stage("notes", "looking for your notes")
+        mark = notes.stamp(paths)
+        rows, left_out, new = do_notes(book, embedder, config, paths, folder, lambda s: bar.stage("notes", s))
+        bar.stage("links")
+        links = do_links(book, store, rows) if rows else 0
+        book.set("notes", json.dumps(paths))
+        book.set("notes_stamp", mark)
+        bar.finish("done")
+    return {"notes": len(rows), "files": len({r["file"] for r in rows}), "left_out": left_out, "new": new, "links": links}
 
 
 def setup(config, store, embedder, messages=None, note_paths=None, folder=DATA, live=None):
@@ -121,8 +191,9 @@ def setup(config, store, embedder, messages=None, note_paths=None, folder=DATA, 
         bar.stage("messages")
         known = do_messages(book, store, messages, lambda s: bar.stage("messages", s))
         bar.stage("notes")
-        rows, left_out = (do_notes(book, embedder, config, note_paths, folder, lambda s: bar.stage("notes", s))
-                          if note_paths else ([], 0))
+        mark = notes.stamp(note_paths) if note_paths else ""
+        rows, left_out, new = (do_notes(book, embedder, config, note_paths, folder, lambda s: bar.stage("notes", s))
+                               if note_paths else ([], 0, 0))
         bar.stage("links")
         links = do_links(book, store, rows) if rows else 0
         moments = do_moments(store, embedder, folder, config.embedding_model, lambda s: bar.stage("moments", s))
@@ -130,8 +201,9 @@ def setup(config, store, embedder, messages=None, note_paths=None, folder=DATA, 
         right, total, bad = book.verify()
         book.set("messages", json.dumps(messages))
         book.set("notes", json.dumps(note_paths))
+        book.set("notes_stamp", mark)
         bar.finish("done", ok=not bad)
-    return {"known": known, "all": len(store.rows), "notes": len(rows), "left_out": left_out, "links": links,
+    return {"known": known, "all": len(store.rows), "notes": len(rows), "left_out": left_out, "new": new, "links": links,
             "moments": moments, "right": right, "total": total, "bad": bad}
 
 
@@ -139,6 +211,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--messages", nargs="+", help="the chat file(s) you imported into Winter")
     ap.add_argument("--notes", nargs="+", help="folders or files with your .txt / .md notes")
+    ap.add_argument("--only-notes", action="store_true", help="leave the messages alone")
     args = ap.parse_args()
     args.messages = [os.path.abspath(os.path.expanduser(p)) for p in args.messages or []]
     args.notes = [os.path.abspath(os.path.expanduser(p)) for p in args.notes or []]
@@ -156,14 +229,21 @@ def main():
     if "qwen3" in config.embedding_model.lower() and pooling_mode(embedder) not in ("lasttoken", None):
         sys.exit("❌ The embedding model loaded the wrong way (mean pooling). Run this once, then try again:\n"
                  "   WINTER_ALLOW_DOWNLOAD=1 python tools/reembed.py --dry-run")
+    if args.only_notes:
+        try:
+            r = only_notes(config, store, embedder, args.notes)
+        except KeyboardInterrupt:
+            sys.exit("\n⏸️  Stopped. What's read is saved, so run it again to go on.")
+        print(f"📝 {r['files']} notes, {r['notes']} pieces · {r['new']} new or changed · {r['left_out']} left out because they looked private")
+        return
     print(f"\n{len(store.rows)} messages in Winter (private topics already left out)\n")
     r = setup(config, store, embedder, args.messages, args.notes)
     print(f"\n📍 {r['known']} of {r['all']} messages have an address with a file and line")
     if r["known"] < r["all"]:
         print(f"   {r['all'] - r['known']} have an address but no file (0x00). Add their file with --messages")
     if r["notes"] or r["left_out"]:
-        print(f"📝 {r['notes']} note pieces · {r['left_out']} left out because they looked private · {r['links']} links to messages")
-    print(f"🧵 {r['moments']} messages can now be found by the moment around them")
+        print(f"📝 {r['notes']} note pieces · {r['new']} new or changed · {r['left_out']} left out because they looked private · {r['links']} links to messages")
+    print(f"🧵 {r['moments']} messages can now be found by the moment around them" if r["moments"] >= 0 else "🧵 No new messages, so the moments around them stay")
     print(f"{'✅' if not r['bad'] else '❌'} Address test: {r['right']} of {r['total']} open the right words")
     if r["bad"]:
         print(f"   wrong: {', '.join(r['bad'][:5])}")
