@@ -143,13 +143,6 @@ def clipboard():
     return line(OK if way else WARN, "The clipboard, for her prompts", way or "she can't reach it", "sudo apt install -y xclip")
 
 
-def last_backup():
-    from tui import save
-    d = save.last()
-    when = save.ago(d.get("day"))
-    return line(OK if when else WARN, "Your last /backup", f"{when}, in {d.get('to')}" if when else "none yet with /backup", "put a USB stick in, and type /backup in Winter")
-
-
 class Thinker:
     """Qwen thinks for a few seconds. Then he's cut off, and picks a number from what he has so far. His thoughts are thrown away."""
     def __init__(self, thinks, quick, seconds, room=2500):
@@ -236,7 +229,7 @@ def main():
         return
     signs = [tried(what, do) for what, do in (
         ("The graphics card", the_card), ("Qwen", lambda: qwen(config)), ("The two small models", lambda: small_models(config)), ("Her memory", lambda: memory(config)),
-        ("The addresses", addresses), ("The graph", lambda: graph(config)), ("The cabinet", lambda: cabinet(config)), ("Who picks", pickers), ("The clipboard", clipboard), ("Your last backup", last_backup))]
+        ("The addresses", addresses), ("The graph", lambda: graph(config)), ("The cabinet", lambda: cabinet(config)), ("Who picks", pickers), ("The clipboard", clipboard))]
     bad = signs.count(BAD)
     print(f"\n{'❌ ' + str(bad) + ' to fix. Paste this to Claude if the fix does not work' if bad else '✅ Your PC is ready for Winter'}")
     sys.exit(bool(bad))

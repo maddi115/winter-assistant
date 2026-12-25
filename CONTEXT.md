@@ -1,6 +1,6 @@
 # CONTEXT: everything you need to run Winter and go on with her
 
-*Updated 2026-12-24, v10.8 (the engine of v10.1, "grounded baseline"). For a new AI, a new PC, or Maddi alone.*
+*Updated 2026-12-24, v10.9 (the engine of v10.1, "grounded baseline"). For a new AI, a new PC, or Maddi alone.*
 
 | You are | Go to |
 |---|---|
