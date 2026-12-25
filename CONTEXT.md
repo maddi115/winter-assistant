@@ -1,6 +1,6 @@
 # CONTEXT: everything you need to run Winter and go on with her
 
-*Updated 2026-12-24, v10.1 ("grounded baseline"). For a new AI, a new PC, or Maddi alone.*
+*Updated 2026-12-24, v10.8 (the engine of v10.1, "grounded baseline"). For a new AI, a new PC, or Maddi alone.*
 
 | You are | Go to |
 |---|---|
@@ -29,6 +29,7 @@
 | `decision-model-branch/addresses.txt` | every part has an address, like `S4` or `E6`: its file and its job |
 | `decision-model-branch/README.md` | the chat, the tools and the settings |
 | `truth-test/README.md` and `autonomous/README.md` | the test, and her own time |
+| `tests/what-we-tested/README.md` | every test in words: what we asked, what came out, what we decided |
 | `test_stack/FINDINGS.md` | the problems so far, and what fixed them |
 
 `main.py` is the stack with the transport model by itself. `decision-model-branch/start.py` is the full Winter, and that's the one you use.
@@ -37,7 +38,7 @@
 
 ## 2. Set her up from zero
 
-**You need:** Ubuntu, Linux Mint, or Ubuntu inside Windows (WSL). She was built on an NVIDIA card with 8 GB. Keep about 25 GB of disk free. All commands go in the Ubuntu terminal.
+**You need:** Ubuntu, Xubuntu, Linux Mint, or Ubuntu inside Windows (WSL). She was built on an NVIDIA card with 8 GB. Keep about 25 GB of disk free. All commands go in the Ubuntu terminal.
 
 ### A. You have a backup zip (the easy way)
 
@@ -110,9 +111,12 @@ echo "alias winter='(cd ~/winter-assistant && source venv/bin/activate && python
 | `/auto` | her own time. Leave it on at night. Enter brings you back |
 | `/morning` | what she did |
 | `k13` | the last picks, and what they cost. The limit is $0.50 a day |
+| `/backup` | one zip with your chats and her memory. You choose where: USB stick, drive or folder |
 | `/close` | everything stops |
 
-**Make a backup every week** and copy it to a USB stick. Close Winter first:
+**Make a backup every week:** put a USB stick in, type `/backup` in Winter, and choose the stick.
+
+Winter doesn't start anymore? Then from the terminal, and it goes in your home folder:
 
 ```bash
 cd ~/winter-assistant && source venv/bin/activate && python backup.py
@@ -136,6 +140,12 @@ python checks/check_all.py
 ```
 
 Every test. No AI, no internet, about 5 minutes. **Good:** it ends with `✅ Everything works`.
+
+```bash
+python checks/my_pc.py
+```
+
+Your PC: the card, Ollama, every address against your real files, the graph, the clipboard. It says how to fix what's wrong. `--think` tests if Qwen picks better when he may think for 20 seconds first (then he's cut off and has to pick). It didn't help, so it stays off (`think` in `config.json`): `tests/what-we-tested/qwen-thinking.md`.
 
 ```bash
 python truth-test/run.py

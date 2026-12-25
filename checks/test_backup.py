@@ -1,11 +1,14 @@
 #!/usr/bin/env python
 """Checks backup.py, breaks.py and the papers for the next AI. Only made-up messages.   python checks/test_backup.py"""
+import contextlib
+import io
 import json
 import re
 import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -79,6 +82,41 @@ def main():
         (new / "from_backup" / "chats" / "1_chat_messages.csv").unlink()
         _, missing = backup.make(new, t / "usb")
         check("something is missing: it says what", "storage/evidence.lance" in missing and any("chat file" in m for m in missing), missing)
+
+    import my_pc
+    know = {q: right for q, _, right in my_pc.QUIZ}
+
+    class Fake:
+        """A pretend Qwen: he thinks this many parts, a bit of time each, and then he answers."""
+        def __init__(self, parts): self.parts, self.closed, self.seen = parts, 0, []
+
+        def _options(self, *a): return {}
+
+        def _call(self, **k):
+            try:
+                for _ in range(self.parts):
+                    time.sleep(0.01)
+                    yield {"message": {"thinking": "hmm ", "content": ""}}
+                yield {"message": {"thinking": None, "content": "x"}}
+            finally:
+                self.closed += 1
+
+        def chat_json(self, messages, *a, **k):
+            self.seen.append(messages[1]["content"])
+            return json.dumps({"pick": sorted(know[messages[1]["content"].split("\n")[0].removeprefix("Question: ")])})
+    with contextlib.redirect_stdout(io.StringIO()):
+        forever, short, none = (my_pc.Thinker(Fake(n), Fake(0), 0.05) for n in (10 ** 6, 2, 0))
+        t = time.time()
+        scores = [my_pc.quiz(x, "x")[0] for x in (forever, short, none)]
+        took = time.time() - t
+    check("he thinks forever: he's cut off, Ollama stops too, and he still picks", scores[0] == 12 and forever.cut == 12 and forever.thinks.closed == 12 and took < 5, (scores, forever.cut, took))
+    check("...with what he thought so far", all("hmm hmm" in x and "Decide now" in x for x in forever.quick.seen))
+    check("done early: nobody waits. And it sees if he didn't think at all", (short.cut, short.thought, none.thought) == (0, 12, 0), (short.cut, short.thought, none.thought))
+    picks = [set(r) for _, _, r in my_pc.QUIZ]
+    seen = my_pc.show({"thinking off": picks, "thinking on": [{3}, None] + picks[2:]})
+    check("you see every question, and what he picked when it was wrong", seen.count("✅") == 10 and seen.count("❌") == 2 and "off picked" not in seen
+          and 'thinking on picked: "the soda machine is broken again"' in seen and "thinking on picked: no answer" in seen and "<- right" in seen, seen)
+    check("its right answers are on their lists", all(r <= set(range(1, len(x) + 1)) for _, x, r in my_pc.QUIZ))
 
     gone = [b[0] for b in BREAKS if b[3] not in (ROOT / b[1]).read_text(encoding="utf-8")]
     check("every line in breaks.py is still in the code", not gone, gone)

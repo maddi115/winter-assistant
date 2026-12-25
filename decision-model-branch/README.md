@@ -56,6 +56,7 @@ your message
 | type `/` | A menu with everything you can do. Arrows move, Tab fills in |
 | Ctrl+O, or `/details` | Opens everything behind the last answer |
 | `/picker` | A menu: who picks? Arrows and Enter. You also put in a key there, hidden |
+| `/backup` | A menu: one zip with your chats and her memory. You choose where: USB stick, drive or folder |
 | `/stack` | What every part of your stack found for the last answer |
 | `/prompts` | Prompts she made from your ideas. Then `copy`, `better` or `no` |
 | `/morning` | What she did, and what she wants to ask you |

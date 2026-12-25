@@ -62,12 +62,25 @@ def her_notes(space=HER_SPACE):
 
 
 def to_clipboard(text):
-    """On your Windows clipboard, through WSL. False if that isn't there."""
+    """On your clipboard: Linux, or Windows through WSL. False if there's no way to get there."""
+    import os
+    import shutil
     import subprocess
-    try:
-        return subprocess.run(["clip.exe"], input=text.encode("utf-16-le"), timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+    ways = [(["clip.exe"], "utf-16-le"), (["wl-copy"], "utf-8"), (["xclip", "-selection", "clipboard"], "utf-8"), (["xsel", "--clipboard", "--input"], "utf-8")]
+    for way, code in ways:
+        if not shutil.which(way[0]) or (way[0] == "wl-copy" and not os.environ.get("WAYLAND_DISPLAY")):
+            continue
+        try:
+            if subprocess.run(way, input=text.encode(code), timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if os.environ.get("TERM_PROGRAM", "").lower() == "ghostty" and sys.stdout.isatty():
+        import base64
+        sys.stdout.write(f"\033]52;c;{base64.b64encode(text.encode()).decode()}\a")       # Ghostty puts it there itself, without a program
+        sys.stdout.flush()
+        return True
+    return False
 
 
 def turned_on(s):

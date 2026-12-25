@@ -1,8 +1,10 @@
 #!/usr/bin/env python
 """Checks how Winter looks: folding, wrapping, the input box, the chat list, the quiet start.   python decision-model-branch/test_tui.py"""
 import io
+import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -11,7 +13,8 @@ from core import colors
 from core.colors import strip
 from test_stack.test_brain_offline import FAILED, PASSED, check
 from tests.test_fixed_tests import quiet
-from tui import keys, look
+import backup
+from tui import keys, look, save
 from tui.live import Live
 from tui.quiet import QuietStart
 from tui.window import commands, window_on
@@ -211,6 +214,106 @@ def the_start():
     check("the real screen is always given back", sys.stdout is sys.__stdout__)
 
 
+def the_backup():
+    print("\nThe backup")
+    said = json.dumps({"home": r"C:\Users\viewer1", "docs": r"C:\Users\viewer1\OneDrive\Documents", "desk": r"C:\Users\viewer1\Desktop", "sys": "C:", "drives": [
+        {"at": "C:\\", "name": "", "free": 9e10, "kind": "Fixed"}, {"at": "D:\\", "name": "Data", "free": 5e11, "kind": "Fixed"}, {"at": "E:\\", "name": "STICK", "free": 1.4e10, "kind": "Removable"},
+        {"at": "F:\\", "name": "", "free": 0, "kind": "CDRom"}, {"at": "G:\\", "name": "Google Drive", "free": 1e10, "kind": "Fixed"}]})
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        for f in ("d", "e", "c/Users/viewer1/OneDrive/Documents", "c/Users/viewer1/Desktop", "c/Users/viewer1/Downloads", "old"):
+            (t / f).mkdir(parents=True)
+        all_ = save.from_windows(said, str(t), lambda p: p.endswith("/d"))
+        by = {p.title: p for p in all_}
+        check("the stick is first, then your drives and folders, but not C: or a CD", [p.title for p in all_] == ["E: STICK", "D: Data", "G: Google Drive", "Documents", "Downloads", "Desktop"], [p.title for p in all_])
+        check("a stick Ubuntu can't see goes through Windows", by["E: STICK"].path == "" and by["E: STICK"].windows == "E:\\" and by["D: Data"].path == f"{t}/d")
+        check("OneDrive and Google Drive say that they go online", all("goes online" in by[n].about for n in ("Documents", "G: Google Drive")) and "online" not in by["Desktop"].about)
+        check("no Windows, or an answer that makes no sense: no crash", save.from_windows("") == save.from_windows("[]") == save.from_windows("{}") == [])
+        check("a Windows path works in Ubuntu", save.to_linux(r'"D:\my stuff\x"') == "/mnt/d/my stuff/x" and save.to_linux("E:") == "/mnt/e" and save.to_linux("/home/x") == "")
+        file, made = t / "last.json", []
+
+        def do(place, say):
+            made.append(place.title)
+            return str(t / "x.zip"), 5, 2e6, []
+
+        def run(at, words="", d=do):
+            seen = []
+            def menu(title, about, rows, start, foot):
+                seen.append((about, rows, start))
+                return (at, "enter") if at is not None else (None, "")
+            out = strip(quiet(save.run, menu, lambda *a, **k: words, lambda x: None, lambda: all_, d, file)[0])
+            return out, seen[0]
+        out, (about, rows, _) = run(None)
+        check("Esc makes nothing", out == "" and not made and "no backup yet" in about and rows[-1][0] == "Another folder")
+        out, _ = run(0)
+        check("on the stick: it says where, and to eject it", "on E: STICK" in out and "Eject" in out and "Never put it on GitHub" in out and made == ["E: STICK"], out)
+        _, (about, rows, start) = run(None)
+        check("next time it knows when and where", "today" in about and rows[start][2] == "● last time" and start == 0, (about, start))
+        out, _ = run(5)
+        check("on this PC: she says to copy it to a stick too", "USB stick too" in out, out)
+        made.clear()
+        check("online: only after you typed yes", "I didn't make one" in run(3)[0] and not made and "in Documents" in run(3, "yes")[0] and made == ["Documents"])
+        made.clear()
+        check("another folder: you type it", "Your backup" in run(6, str(t / "old"))[0] and made == [str(t / "old")])
+        out, (_, rows, start) = run(None)
+        check("...and next time it's on the list", rows[start][0] == str(t / "old") and rows[start][2] == "● last time", rows)
+        file.unlink()
+        check("...one that isn't there, half a path, or nothing", "isn't there" in run(6, "/nope/x")[0] and "whole path" in run(6, "stuff")[0] and run(6, "")[0] == "" and len(made) == 1)
+        check("...and never in Winter's own folder", "own folder" in run(6, str(paths.ENGINE))[0] and len(made) == 1)
+
+        def full(place, say):
+            raise backup.Stopped("There isn't enough room there.")
+
+        def stop(place, say):
+            raise KeyboardInterrupt
+        check("no room, or Ctrl+C: she says it, and stays open", "enough room" in run(0, d=full)[0] and "Nothing was saved" in run(0, d=stop)[0])
+
+        real, root = backup.make, t / "winter"
+        (root / "storage/evidence.lance").mkdir(parents=True)
+        (root / "storage/evidence.lance/a").write_text("words")
+        backup.make = lambda to=None, said=None: real(root, to, t / "none", said)
+        try:
+            out, n, size, missing = quiet(save.make, save.Place("here", str(t / "old")))[0]
+            check("a real one: made, checked, and what's missing is told", Path(out).exists() and n == 3 and size and "config.json" in missing, (n, missing))
+            asked = []
+            windows, save.by_windows = save.by_windows, lambda f, d: asked.append((Path(f).exists(), d)) or d + Path(f).name
+            try:
+                quiet(save.make, save.Place("E:", "", windows="E:\\"))
+            finally:
+                save.by_windows = windows
+            check("a stick only Windows sees: made here first, then copied, and nothing stays behind", asked == [(True, "E:\\")])
+            try:
+                save.by_windows(out, "E:\\", lambda *a: "BAD")
+                check("Windows couldn't copy it: she says so", False)
+            except backup.Stopped as e:
+                check("Windows couldn't copy it: she says so", "Is the stick still in" in str(e))
+            old, put = Path(out).read_bytes(), backup.put
+
+            def breaks(*a):
+                raise OSError(28, "No space left on device")
+            backup.put = breaks
+            try:
+                quiet(save.make, save.Place("here", str(t / "old")))
+                check("a full disk: your older backup stays whole, and no half one is left", False)
+            except backup.Stopped as e:
+                check("a full disk: your older backup stays whole, and no half one is left", "enough room" in str(e) and Path(out).read_bytes() == old and len(list((t / "old").iterdir())) == 1)
+            finally:
+                backup.put = put
+        finally:
+            backup.make = real
+    check("/backup is in the menu", any(c[0] == "backup" for c in commands()))
+    typed, save.typed = save.typed, lambda x: f"to {x}"
+    try:
+        class UI:
+            def __init__(self, adapter): self.adapter, self.label, self.persona, self.conversation_title = adapter, "agentWinter", "viewer1", ""
+        w, left = window_on(UI)(Adapter()), ["/backup D:\\Old Stuff", "backup plan for friday", "/close"]
+        w.box = type("Box", (), {"ask": lambda s, hint="": left.pop(0)})()
+        out = strip(quiet(w.run)[1])
+        check("/backup with a folder goes there. Without the / it's just something you say", "to D:\\Old Stuff" in out and w.adapter.got == ["backup plan for friday"], (out, w.adapter.got))
+    finally:
+        save.typed = typed
+
+
 if __name__ == "__main__":
     folding()
     lines()
@@ -219,5 +322,6 @@ if __name__ == "__main__":
     the_header()
     the_window()
     the_start()
+    the_backup()
     print(f"\n{len(PASSED)} passed, {len(FAILED)} failed")
     sys.exit(1 if FAILED else 0)

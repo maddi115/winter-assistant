@@ -721,7 +721,12 @@ def the_prompts(w):
     path = os.environ.get("PATH", "")
     try:
         os.environ["PATH"] = str(w.tmp / "nothing")                  # your PC does have clip.exe: hide it, so your real clipboard isn't touched
-        check("a PC without clip.exe is no crash", start.to_clipboard("x") is False)
+        check("a PC without a clipboard is no crash", start.to_clipboard("x") is False)
+        (w.tmp / "nothing").mkdir(exist_ok=True)
+        tool, got = w.tmp / "nothing" / "xclip", w.tmp / "copied.txt"
+        tool.write_text(f'#!/bin/sh\nwhile IFS= read -r x || [ -n "$x" ]; do printf "%s" "$x"; done > "{got}"\n')
+        tool.chmod(0o755)
+        check("Linux: it goes on the clipboard with xclip", start.to_clipboard("hi ü") is True and got.read_text(encoding="utf-8") == "hi ü")
     finally:
         os.environ["PATH"] = path
 

@@ -5,3 +5,5 @@ trails/
 .env.new
 picker.json
 picker.json.new
+# When and where your last backup went
+last_backup.json
