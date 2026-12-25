@@ -9,6 +9,7 @@ It opens only what Winter already reads: her own databases, your chat file, and 
 check_all.py tests the code. This one tests your PC.
 """
 import argparse
+import contextlib
 import json
 import sys
 import time
@@ -197,7 +198,6 @@ def show(picks):
 
 
 def think(config, seconds):
-    import contextlib
     import io
     from core.llm_ollama import OllamaLLM
     print(f"{len(QUIZ)} made-up questions, with thinking off.\n" if not seconds else f"{len(QUIZ)} made-up questions, first with thinking off, then with {seconds} seconds to think. That's {len(QUIZ) * (seconds + 3) // 60 + 1} minutes at most, if he fits on the card.\n")
@@ -224,15 +224,25 @@ def main():
     args = ap.parse_args()
     from core.config import Config
     config = Config.load()
-    if args.think is not None:
-        think(config, max(0, args.think))
-        return
+    try:
+        bad = look(config, args.think)
+    finally:                                                 # also after Ctrl+C: leave the card empty, so Winter fits when she starts
+        import room
+        with contextlib.suppress(Exception):
+            room.unload({config.model_name})
+    sys.exit(bool(bad))
+
+
+def look(config, seconds):
+    if seconds is not None:
+        think(config, max(0, seconds))
+        return 0
     signs = [tried(what, do) for what, do in (
         ("The graphics card", the_card), ("Qwen", lambda: qwen(config)), ("The two small models", lambda: small_models(config)), ("Her memory", lambda: memory(config)),
         ("The addresses", addresses), ("The graph", lambda: graph(config)), ("The cabinet", lambda: cabinet(config)), ("Who picks", pickers), ("The clipboard", clipboard))]
     bad = signs.count(BAD)
     print(f"\n{'❌ ' + str(bad) + ' to fix. Paste this to Claude if the fix does not work' if bad else '✅ Your PC is ready for Winter'}")
-    sys.exit(bool(bad))
+    return bad
 
 
 if __name__ == "__main__":

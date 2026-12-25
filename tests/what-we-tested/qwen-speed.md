@@ -25,6 +25,10 @@ Everything else was fine both times: all 69,763 addresses showed the right words
 - How long a pick takes while Winter is open. We only measured with her closed
 - Why it was as slow as 39.5 s. A whole answer in Winter took 5.1 s that same day
 
+## What went wrong after it
+
+The PC check left all of Qwen on the card. Winter was started 2 minutes later, her small models didn't fit (`CUDA out of memory`), and she started without her messages. Since v11 the check takes him off when it's done, and Winter takes him off before she starts if there's too little room (`decision-model-branch/room.py`).
+
 ## Not built yet
 
 Moving the two small models to the processor, so Qwen has the card for himself. It needs a speed test first: searching could get slower.

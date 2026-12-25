@@ -1,6 +1,6 @@
 # CONTEXT: everything you need to run Winter and go on with her
 
-*Updated 2026-12-24, v10.9 (the engine of v10.1, "grounded baseline"). For a new AI, a new PC, or Maddi alone.*
+*Updated 2026-12-24, v11 (the engine of v10.1, "grounded baseline"). For a new AI, a new PC, or Maddi alone.*
 
 | You are | Go to |
 |---|---|
@@ -167,6 +167,7 @@ These test the tests. They break things on purpose in a copy, and a test has to 
 | You see | Do this |
 |---|---|
 | `Ollama connection failed` | `ollama serve` in another window |
+| `CUDA out of memory` when she starts, and "This is the normal Winter" | `/close`, then `ollama stop qwen3.5:9b`, then start her again. Since v11 she does that by herself (`decision-model-branch/room.py`). Still there? Close games and other AI programs |
 | every answer times out, or is very slow | something else is on the graphics card. Close games, other AI programs and the truth test. `nvidia-smi` shows them |
 | `No module named ...` | `source venv/bin/activate`, then `bash setup.sh` |
 | `Winter has no messages loaded yet` | part 2B, all three commands |

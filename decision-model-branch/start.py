@@ -693,7 +693,9 @@ def main():
         if args.plain:
             quiet.off()
         import main as winter
+        import room
         from test_stack.joined.chat import join
+        room.make({winter.Config.load().model_name, P1_choose.saved().get("qwen", "")})       # or her small models may not fit on the card
         from test_stack.winter import add_checker
         trail.touch()                                        # you're here, so she stops working on her own
         choose = chooser(args.back, winter.show_conversation_selector)

@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT), str(ROOT / "checks")]
+sys.path[:0] = [str(ROOT), str(ROOT / "checks"), str(ROOT / "decision-model-branch")]
 import backup
 from breaks import BREAKS
 
@@ -117,6 +117,24 @@ def main():
     check("you see every question, and what he picked when it was wrong", seen.count("✅") == 10 and seen.count("❌") == 2 and "off picked" not in seen
           and 'thinking on picked: "the soda machine is broken again"' in seen and "thinking on picked: no answer" in seen and "<- right" in seen, seen)
     check("its right answers are on their lists", all(r <= set(range(1, len(x) + 1)) for _, x, r in my_pc.QUIZ))
+
+    import room
+
+    class Ollama:
+        def __init__(self, on): self.on, self.off = list(on), []
+
+        def ps(self): return {"models": [{"model": x} for x in self.on]}
+
+        def stop(self, name): self.on.remove(name), self.off.append(name)
+    full = Ollama(["qwen3.5:9b", "someone-elses:7b"])
+    empty = lambda o: (lambda: 0.9e9 if "qwen3.5:9b" in o.on else 7e9)
+    check("Qwen fills the card: he's taken off before Winter starts, and nobody else", room.make({"qwen3.5:9b", ""}, full, empty(full), stop=full.stop) and full.off == ["qwen3.5:9b"] and full.on == ["someone-elses:7b"], full.off)
+    fine, other = Ollama(["qwen3.5:9b"]), Ollama(["someone-elses:7b"])
+    check("...there's room, there's no card, or it isn't him: nothing happens", not room.make({"qwen3.5:9b"}, fine, lambda: 4e9, stop=fine.stop) and not room.make({"qwen3.5:9b"}, fine, lambda: None, stop=fine.stop)
+          and not room.make({"qwen3.5:9b"}, other, lambda: 1e9, stop=other.stop) and not fine.off + other.off)
+    check("...and no Ollama is no crash", room.make({"x"}, object(), lambda: 0) is False)
+    text = (ROOT / "decision-model-branch/start.py").read_text(encoding="utf-8")
+    check("...and it happens before anything is loaded", 0 < text.find("room.make(") < text.find("winter.main()"))
 
     gone = [b[0] for b in BREAKS if b[3] not in (ROOT / b[1]).read_text(encoding="utf-8")]
     check("every line in breaks.py is still in the code", not gone, gone)

@@ -1,5 +1,9 @@
 """One thing to break per item: (what goes wrong, file, test that has to notice, the line, the broken line). Used by break_it.py."""
 BREAKS = [
+    ('Qwen stays on the card, and Winter starts without your messages',
+     'decision-model-branch/room.py', 'checks/test_backup.py',
+     'now >= NEED or not unload(names, client, stop)',
+     'now < NEED or not unload(names, client, stop)'),
     ('Qwen thinks forever',
      'checks/my_pc.py', 'checks/test_backup.py',
      'if done or time.time() - start >= self.seconds:',
