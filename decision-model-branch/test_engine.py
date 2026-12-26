@@ -321,7 +321,7 @@ def the_pickers(w):
     out = say("k13")
     check("k13 shows what was picked, with its address", "MiniMax M3 → 0x01:" in out and "what happened with the bike?" in out and "410 tokens" in out and "1 pick," in out, out)
     check("...and it's no answer about you: only the question is kept, never your lines", b"blue bike" not in (w.tmp / "trails_pk1" / steplog.FILE).read_bytes())
-    check("you can ask for it in words", all(box.by_rules(x, ad.kit)[0] is box.TOOLS[-1] for x in ("pick history", "what did minimax pick?", "how much did minimax cost?")))
+    check("you can ask for it in words", all(box.by_rules(x, ad.kit)[0] is box.K13_picks for x in ("pick history", "what did minimax pick?", "how much did minimax cost?")))
     keep, P.CHOICE = P.CHOICE, w.tmp / "chat_choice.json"
     keep_keys, P.KEYS = P.KEYS, w.tmp / "chat.env"
     try:

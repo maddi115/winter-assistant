@@ -41,6 +41,7 @@ L1  decision-model-branch/learning/L1_like.py  your correction helps a question 
 L2  decision-model-branch/learning/L2_wins.py  past right answers, as examples for the pickers
 K12 decision-model-branch/toolbox/K12_ideas.py  ideas from your chat messages
 K13 decision-model-branch/toolbox/K13_picks.py  what the pickers did, and what it cost
+K14 decision-model-branch/toolbox/K14_learned.py  one thing you can do, from what she learned in your files
 L3  decision-model-branch/learning/L3_homework.py  questions she failed, tried again
 J1  decision-model-branch/judge/J1_numbers.py  the numbers behind each address
 J2  decision-model-branch/judge/J2_judge.py  the tiny judge: one % for each address

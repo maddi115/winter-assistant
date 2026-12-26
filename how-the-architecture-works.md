@@ -158,13 +158,15 @@ winter-assistant/
 │   ├── picker/    P1 to P6      MiniMax · Span-02 · your own service · both together · history
 │   ├── healing/   H1 to H4      finish a sentence · look again · say why · check herself
 │   ├── talk/      C1 C2         small talk
-│   ├── toolbox/   K1 to K13     count and look things up
+│   ├── toolbox/   K1 to K14     count and look things up
 │   ├── learning/  L1 to L3      your corrections · homework
 │   ├── judge/     J1 to J4      the tiny judge (off)
 │   └── tui/                     how it looks
 │
 ├── truth-steering-wheel/  T0 to T7    checks every line against the real file
 ├── autonomous/            A1 to A5    her own time, with jobs/ and forms/
+├── wither-storm/                      she learns from files and chats you choose, and turns it into actions (/witherstorm)
+│   └── preliminary-filters/  F1 to F3   private? your words? worth an idea?
 ├── truth-test/            R1 to R6    is it really better?
 ├── test_stack/                        addresses · notes · the small reading model
 ├── fixed_tests/
@@ -184,6 +186,12 @@ Type `/auto`. She does this, one after the other:
 4. Small jobs. One of them is **the prompter**: she takes an idea you really had, finds your other lines about it, and puts them in a fixed form you can paste into Claude or ChatGPT
 
 In the morning you type `copy`, `better` or `no`. The forms are plain text files in `autonomous/forms/`, so you can change them or add your own. At night nothing goes online.
+
+## The wither storm
+
+Type `/witherstorm`, choose files or your chat messages, and she learns from them: exact lines → checks → proof in your other files → tools → one thing you can do. She also writes short insights, lets the storm link lines that are far apart into new ideas, and throws out her own weak ones. In the chat, `k14` opens what she learned.
+
+This is the only place where an AI writes (titles, summaries, insights, ideas and actions). It's all in her own folder, every sentence needs a line of yours, and Winter's chat still only picks. Read `wither-storm/PLEASE_READ.md` first.
 
 ## Is it better?
 

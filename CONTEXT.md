@@ -1,6 +1,6 @@
 # CONTEXT: everything you need to run Winter and go on with her
 
-*Updated 2026-12-24, v11 (the engine of v10.1, "grounded baseline"). For a new AI, a new PC, or Maddi alone.*
+*Updated 2026-12-26, v19: old ideas wait for a yes, workflows as text, three filters before anything is made, a stricter health check, and she knows what's old (the engine of v10.1, "grounded baseline"). For a new AI, a new PC, or Maddi alone.*
 
 | You are | Go to |
 |---|---|
@@ -192,7 +192,7 @@ These test the tests. They break things on purpose in a copy, and a test has to 
 - "Dont code yet" means plan only. Give a **checklist**, wait for the go, then build all of it.
 - Maddi pastes commands. Keep them in **one terminal: Ubuntu**, and end with the ones to try it.
 - No git commands unless asked. Commits go on `main`, with 🍄, 35 words or less, and no "co-authored by" lines.
-- Hand over one zip per finished piece, like `winter_v11_2026-12-30.zip`, not a patch for every small thing.
+- Hand over code as one `cat` command to paste in one go. No zips, and not a patch for every small thing.
 - End results with what's **real**, what's **not broken**, and what's **not proven**.
 - Before Winter reads any new file or folder on the PC: **say so first, and wait for a yes.**
 - Maddi doesn't label test questions by hand. Rules or the local model do that.
@@ -201,11 +201,11 @@ These test the tests. They break things on purpose in a copy, and a test has to 
 
 ### What must stay true
 
-1. **Nothing is generated.** Not one sentence, not even to make an answer nicer.
+1. **Nothing is generated.** Not one sentence, not even to make an answer nicer. One exception, chosen by Maddi: `wither-storm/` may write titles, summaries, insights, ideas and actions in its own folder. Every one of them has to stand on real lines.
 2. **Truth against truth.** If it doesn't make sense, look again in a new way. Nobody wins? "Not sure".
 3. **The whole stack is used.** Ask before you leave a part out. That went wrong once.
 4. **Messages and notes are only read.**
-5. **Only this goes online:** the question and at most 6 chat lines, with @names swapped. Never notes, private topics, keys or passwords. At night nothing goes online.
+5. **Only this goes online:** the question and at most 6 chat lines, with @names swapped. Never notes, private topics, keys or passwords. At night nothing goes online. One exception, chosen by Maddi: `/witherstorm` sends the notes Maddi selects to MiniMax, in full, and Maddi's own chat messages if chosen (Qwen first takes out health, faith, family and friends on the PC, @names swapped). Never the private folder, passwords, keys, or what `wither-storm/preliminary-filters/F1_private.py` keeps home.
 6. Past chats with Winter aren't evidence. They hold her own answers, so she'd be quoting herself.
 
 ### How the code is built
@@ -245,6 +245,10 @@ The rest of the 100 can't be judged by the rules.
 
 1. `decision-model-branch/stack/E7_sides.py`, `opinion()`: it reads "X tasted awful", but not "X ... **it** tasted awful". So there's no "no" side.
 2. `decision-model-branch/healing/H4_check.py`: after that, the self-check most likely called the right line "about something else" and threw it out.
+
+### New in v12 to v19: `wither-storm/`
+
+`/witherstorm` learns from files and chat messages Maddi chooses, and writes short insights (`what_I_learned/insights/`). Weak ideas of her own go on a thrown-out list with the reason. That never touches a note or a chat. Read `wither-storm/PLEASE_READ.md` and `wither-storm/how-the-storm-works.md`. Since v18 every line first goes through `wither-storm/preliminary-filters/` (private, your words, worth an idea), and `wither-storm/L11_age.py` knows what's old. Since v19 nothing is made from old lines until Maddi says yes in Still true?, and `L12_workflows.py` writes workflows as text. How they'll run one day, step by step: `wither-storm/workflows/README.md`. Only step 0 is built. Not proven yet: test 1 to 4 on Maddi's own notes, and if the insights are any good: Maddi rates them in the menu. The storm itself (tentacles, judge, nights, morning page) is built too. 13 tentacles stay locked until she beats plain search (test 4). Test 5 (made-up lines): 40 of 40. Test 6: v19 stopped all 9 places and made nothing, because the lines were old or had something newer. Next: Still true?, then Workflows and test 6 again.
 
 ### What's next
 

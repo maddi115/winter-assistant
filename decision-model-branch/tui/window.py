@@ -11,7 +11,7 @@ from ui.terminal import keys_paused
 COMMANDS = [("details", "everything behind the last answer (Ctrl+O)"), ("tools", "what she can look up"), ("trail", "every step of the last answer"),
             ("morning", "what she did, and what she wants to ask you"), ("auto", "she goes on by herself, in this window"), ("diary", "what she wrote down"),
             ("notes", "your notes: the topics and the doubles"), ("facts", "what's true right now"), ("ideas", "ideas from your chat messages"), ("prompts", "prompts she made from your ideas, ready to copy"), ("homework", "questions she tried again"),
-            ("picker", "who picks: MiniMax, Span-02, your own service, Qwen, or two together"), ("backup", "saves your chats and her memory in one zip. You choose where"), ("stack", "what every part of your stack found for the last answer"), ("log", "every step of this chat, with its address"),
+            ("picker", "who picks: MiniMax, Span-02, your own service, Qwen, or two together"), ("ls", "walk through your home folder and pick files for her to learn from"), ("witherstorm", "she learns from your files and turns it into things you can do"), ("backup", "saves your chats and her memory in one zip. You choose where"), ("stack", "what every part of your stack found for the last answer"), ("log", "every step of this chat, with its address"),
             ("undo", "takes back your last correction"), ("history", "this chat so far"), ("search", "find something in your chats with her"),
             ("quit", "leave the chat. She goes on by herself"), ("close", "close everything")]
 NIGHT = ("quit", "exit", "q", "auto", "autonomous")
@@ -68,6 +68,10 @@ def window_on(UI, quiet=None):
             print(look.you(text) + "\n")
             if low == "picker" and hasattr(self.adapter, "use_picker") and keys.THERE and self.box._screen():
                 print(look.answer(who.run(self.adapter) or "Nothing changed."))
+            elif re.match(r"ls(?: |$)", low) and text.startswith("/"):
+                print(look.answer(self._storm(word[2:].strip(), "ls")))
+            elif re.match(r"wither ?storm\b", low) and text.startswith("/"):
+                print(look.answer(self._storm(re.sub(r"(?i)^wither ?storm\s*", "", word))))
             elif low == "backup" and keys.THERE and self.box._screen():
                 print(look.answer(save.run() or "I didn't make one."))
             elif low == "backup":
@@ -83,6 +87,17 @@ def window_on(UI, quiet=None):
             else:
                 self._chat(word)
             return False
+
+        def _storm(self, dropped, what="run"):
+            """/witherstorm, /ls, or one of them with a path behind it. Her code is in wither-storm/, and it's only loaded when you ask for it."""
+            if not (keys.THERE and self.box._screen()):
+                return "That menu needs a real terminal."
+            import sys
+            from paths import ROOT
+            if str(ROOT / "wither-storm") not in sys.path:
+                sys.path.append(str(ROOT / "wither-storm"))
+            import M0_menu
+            return getattr(M0_menu.Menu(self.adapter), what)(dropped) or "Closed."
 
         def _bar(self):
             self.last_bar = Live(["route"])

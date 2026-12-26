@@ -43,7 +43,7 @@ winter-assistant/
 │   ├── picker/   P1 to P6     who picks: MiniMax, Span-02, your own service, Qwen, or two together
 │   ├── add_key.py            put in your key, hidden
 │   ├── deeds.py              "buy" also finds "i bought"
-│   ├── toolbox/  K1 to K13    count, look up, math, dates, notes, facts, ideas
+│   ├── toolbox/  K1 to K14    count, look up, math, dates, notes, facts, ideas
 │   ├── tui/                   how it looks: input box, moving line, folded answers
 │   ├── pink.py                the pink bar
 │   ├── steplog.py             everything she tried: session, turn, step

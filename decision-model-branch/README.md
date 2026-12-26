@@ -23,7 +23,7 @@ your message
    │
    S1 route ── saved fact ──────→ T3 ─────────────────→ S6 show
    │      ├─── about Winter ────→ her real facts ─────→ S6
-   │      ├─── count / look up ─→ a tool (K1 to K13) → T7 → S6
+   │      ├─── count / look up ─→ a tool (K1 to K14) → T7 → S6
    │      └─── just talking ────→ C1 hello? then one of your hellos → S6
    │                              C2 anything else: Qwen picks a line that
    │                                 brings up nothing new. None? H2 looks once more

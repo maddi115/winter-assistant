@@ -26,7 +26,7 @@ def run(kit, about):
     for r in rows:
         check = r["job"] == "check"
         silent = r["why"] and r["who"] != "Qwen"             # the online one was asked, and nothing came
-        at = "no answer" if silent else (", " if check else " ").join(r["addresses"]) or ("no tool" if r["job"] == "tool" else "couldn't tell" if check else "none of them")
+        at = "wrote or picked for the wither storm" if r["job"] == "storm" else "no answer" if silent else (", " if check else " ").join(r["addresses"]) or ("no tool" if r["job"] == "tool" else "couldn't tell" if check else "none of them")
         lines.append(f"  {r['time'][5:16]}  {r['who']} {'checked' if check else '→'} {at}" + (f"   from {count(r['offered'], 'line')}" if r["offered"] and not check else "") + (f" · {r['tokens']} tokens · {money(r['cost'])}" if r["tokens"] else ""))
         lines.append(f"      {r['question']}" + (f"   ({'' if silent else 'Qwen, because '}{r['why']})" if r["why"] and r["why"] != "you chose Qwen" else ""))
     lines += ["All together:"] + [f"  {who}: {n} pick{'' if n == 1 else 's'}, {t:,} tokens, {money(c)}" for who, (n, t, c) in sorted(sums.items())]

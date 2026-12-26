@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TESTS = """checks/test_backup.py truth-steering-wheel/test_wheel.py decision-model-branch/test_engine.py decision-model-branch/test_pile.py decision-model-branch/test_tui.py
+TESTS = """checks/test_backup.py truth-steering-wheel/test_wheel.py decision-model-branch/test_engine.py decision-model-branch/test_pile.py decision-model-branch/test_tui.py wither-storm/test_storm.py
 autonomous/test_autonomous.py truth-test/test_truth_test.py test_stack/joined/test_offline.py test_stack/test_brain_offline.py test_stack/test_offline.py
 test_stack/dory/test_offline.py tests/test_transport_offline.py tests/test_cabinet_system.py tests/test_graph_memory.py tests/test_fixed_tests.py""".split()
 

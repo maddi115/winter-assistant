@@ -54,9 +54,9 @@ class Piece:
     path: str
 
 
-from toolbox import K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary, K10_notes, K11_facts, K12_ideas, K13_picks  # noqa: E402
+from toolbox import K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary, K10_notes, K11_facts, K12_ideas, K13_picks, K14_learned  # noqa: E402
 
-TOOLS = [K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary, K10_notes, K11_facts, K12_ideas, K13_picks]
+TOOLS = [K1_chats, K2_folder, K3_count, K4_topics, K5_day, K6_pc, K7_math, K8_clock, K9_diary, K10_notes, K11_facts, K12_ideas, K13_picks, K14_learned]
 
 
 def from_message(about, text):

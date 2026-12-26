@@ -20,7 +20,7 @@ from breaks import BREAKS
 
 ROOT = Path(__file__).resolve().parent.parent
 PRIVATE = shutil.ignore_patterns(".git", "venv", "__pycache__", "brain_data", "results", "trails", "her_space", "answer_key", "*.lance", "graph_db", "conversations_fallback", "from_backup", ".env*", "picker.json",
-                                 "settings.json", "archive", "twitch_*.json")
+                                 "settings.json", "archive", "twitch_*.json", "what_I_learned", "storm_data")
 
 
 def one(n):
